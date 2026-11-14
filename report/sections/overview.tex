@@ -1,0 +1,39 @@
+All results come from a single, commented Python script, \texttt{code.py}
+(\texttt{python code.py [1|2|3]} runs one part; inputs are read from \texttt{data/}). It is written as
+plain functions so that each formula can be checked against the lectures, and it asserts the lecture
+worked examples for the IR measures and for MI/$\chi^2$. Libraries are used only where the spec allows:
+\texttt{scipy} for the $t$-test (and sparse matrices), \texttt{gensim} for LDA, and
+\texttt{scikit-learn}, \texttt{PyTorch} and HuggingFace \texttt{transformers} for the classifiers.
+All IR measures, MI, $\chi^2$, BOW features and the classification metrics are our own code.
+Random seeds are fixed everywhere (data split, LDA, SVM and RoBERTa fine-tuning).
+
+\textbf{Implementation summary.}
+\textbf{(1) IR evaluation}: P@10, R@50, r-precision, AP and nDCG@10/20 for 6 systems $\times$ 10 queries
+(\texttt{ir\_eval.csv}, checked with the provided format checker), and paired two-tailed $t$-tests between
+the best and second-best system per measure.
+\textbf{(2) Text analysis}: MI and $\chi^2$ from verse-level contingency tables for the OT, NT and Quran
+(each against the other two), and one 20-topic LDA model over all verses with per-corpus average topic
+distributions.
+\textbf{(3) Classification}: the Lab~8 BOW + SVM ($C=1000$) baseline, a sequence of classical
+improvements evaluated one change at a time, and a fine-tuned \texttt{roberta-base} as the final
+improved system (\texttt{classification.csv}).
+
+\textbf{What we learned.} (i) A bigger mean difference is not the same as a significant one: the
+largest gap in Part~1 (AP) is not significant because it comes from one query.
+(ii) MI and $\chi^2$ measure association \emph{strength}, not direction, and with unbalanced corpora
+the top of a ranking can be dominated by words the target corpus lacks. Many apparently
+``content'' words turned out to be translation artifacts (e.g.\ the inserted ``(Muhammad)'').
+(iii) LDA output depends heavily on the optimiser. gensim's default online updates produced near-random
+topics on these short documents, and batch training fixed this. Topic labels must be checked by reading
+documents.
+(iv) On DynaSent, which was partly written by crowdworkers to fool models, bag-of-words models plateau
+at about 0.55 macro-F1 whatever we tune. A pretrained encoder that models word order and context
+brings a much larger gain.
+
+\textbf{Challenges.} Choosing LDA settings that give interpretable topics (we compared coherence and
+read topics/verses for five configurations). Keeping every decision for Part~3 on the train/dev split
+only: hyperparameters and the number of fine-tuning epochs were fixed before looking at the test set.
+And keeping the code simple enough to read while still including all the experiments reported.
+\textbf{Missing parts}: none. Lab~8 had not been published when the baseline was written, so the
+baseline follows the standard TTDS lab pipeline (punctuation removal, lower-casing, whitespace
+tokenisation, count BOW with an OOV feature, \texttt{SVC(C=1000)}).

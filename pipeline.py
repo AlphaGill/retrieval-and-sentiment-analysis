@@ -357,9 +357,13 @@ def run_part2():
             f.write("\n")
         # the 5 verses with the highest probability for each topic, to help label topics
         f.write("=== Highest-probability verses per topic ===\n")
+        # (overall, then the top 3 within each corpus)
         for k in range(lda.num_topics):
-            best = sorted(range(len(texts)), key=lambda d: -theta[d][k])[:5]
             f.write(f"Topic {k}: " + " ".join(w for w, _ in lda.show_topic(k, 10)) + "\n")
+            ranked = sorted(range(len(texts)), key=lambda d: -theta[d][k])
+            best = ranked[:5]
+            for corpus in corpora:
+                best += [d for d in ranked if names[d] == corpus and d not in best][:3]
             for d in best:
                 f.write(f"  [{names[d]} {theta[d][k]:.3f}] {texts[d][:200]}\n")
     for corpus in corpora:
@@ -468,8 +472,282 @@ class BaselineSVM:
         return list(self.model.predict(bow_matrix(tokens, self.word2id)))
 
 
-def main_part3_placeholder():
-    pass
+# --- Classical improvements (intermediate steps, compared on dev) ---------------------
+#
+# tokenise_v2: lower-case, "n't" -> " not", keep "!" and "?" as tokens (the baseline
+# deletes them, but "!!" carries sentiment), keep words with apostrophes together.
+
+NEGATORS = {"not", "no", "never", "nothing", "nobody", "none", "nor", "cannot", "without"}
+
+
+def tokenise_v2(text):
+    text = text.lower().replace("’", "'")
+    text = re.sub(r"n't\b", " not", text)
+    return re.findall(r"[a-z0-9]+(?:'[a-z]+)?|[!?]", text)
+
+
+def tokenise_negation(text):
+    """tokenise_v2, plus a NOT_ prefix on the (up to) 3 words after a negator,
+    so that "not happy" and "happy" become different features."""
+    out, left = [], 0
+    for t in tokenise_v2(text):
+        if t in NEGATORS:
+            out.append(t)
+            left = 3
+        elif t in "!?":
+            out.append(t)
+            left = 0
+        elif left > 0:
+            out.append("NOT_" + t)
+            left -= 1
+        else:
+            out.append(t)
+    return out
+
+
+class SklearnTextClassifier:
+    """A vectoriser (vocabulary/IDF fitted on the training split) + a linear classifier."""
+
+    def __init__(self, vectorizer, classifier):
+        self.vectorizer, self.classifier = vectorizer, classifier
+
+    def fit(self, texts, labels):
+        self.classifier.fit(self.vectorizer.fit_transform(texts), labels)
+        return self
+
+    def predict(self, texts):
+        return list(self.classifier.predict(self.vectorizer.transform(texts)))
+
+
+def classical_systems():
+    """The classical systems compared on dev (one change at a time, see the report)."""
+    from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.svm import LinearSVC
+
+    def counts():
+        return CountVectorizer(tokenizer=baseline_tokenise, lowercase=False, token_pattern=None)
+
+    def tfidf(tokeniser):
+        return TfidfVectorizer(tokenizer=tokeniser, lowercase=False, token_pattern=None,
+                               ngram_range=(1, 2), sublinear_tf=True)
+
+    return {
+        "A: BOW counts + LinearSVC C=0.1": lambda: SklearnTextClassifier(
+            counts(), LinearSVC(C=0.1)),
+        "B: BOW counts + LogReg C=1": lambda: SklearnTextClassifier(
+            counts(), LogisticRegression(C=1, max_iter=2000)),
+        "C: new tokeniser + tf-idf 1-2 grams + LogReg C=10": lambda: SklearnTextClassifier(
+            tfidf(tokenise_v2), LogisticRegression(C=10, max_iter=2000)),
+        "D: C + balanced class weights": lambda: SklearnTextClassifier(
+            tfidf(tokenise_v2), LogisticRegression(C=10, max_iter=2000, class_weight="balanced")),
+        "E: D + negation marking": lambda: SklearnTextClassifier(
+            tfidf(tokenise_negation),
+            LogisticRegression(C=10, max_iter=2000, class_weight="balanced")),
+    }
+
+
+# --- Improved system: fine-tuned RoBERTa ----------------------------------------------
+#
+# Pretrained model: "roberta-base" (Liu et al., 2019) from HuggingFace, i.e. the plain
+# pretrained checkpoint, NOT a model already fine-tuned for sentiment. A classification
+# head is added and the whole model is fine-tuned on the TRAINING split only:
+# AdamW (lr 2e-5, weight decay 0.01), 10% linear warm-up then linear decay, batch 32,
+# max 128 tokens, 3 epochs (fixed in advance; the final epoch is kept). The dev split
+# is only used to report scores. Training takes ~10 minutes on an Apple M5 (MPS).
+# The fine-tuned model is saved to ROBERTA_DIR and re-used on later runs, so the
+# test set is evaluated with exactly the same model.
+
+ROBERTA_CHECKPOINT = "roberta-base"
+ROBERTA_DIR = os.path.join("models", "roberta_sentiment")
+BATCH_SIZE = 32
+MAX_LENGTH = 128
+EPOCHS = 3
+
+
+def set_torch_seeds():
+    import random
+    import numpy as np
+    import torch
+    random.seed(SEED)
+    np.random.seed(SEED)
+    torch.manual_seed(SEED)
+    if torch.backends.mps.is_available():
+        torch.mps.manual_seed(SEED)
+
+
+def torch_device():
+    import torch
+    return torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+
+
+def finetune_roberta(train_texts, train_labels, dev_texts=None, dev_labels=None):
+    """Fine-tune roberta-base for 3 epochs; print dev macro-F1 after each epoch."""
+    import torch
+    from torch.utils.data import DataLoader, TensorDataset
+    from transformers import (AutoModelForSequenceClassification, AutoTokenizer,
+                              get_linear_schedule_with_warmup)
+
+    set_torch_seeds()
+    device = torch_device()
+    label2id = {label: i for i, label in enumerate(CLASSES)}
+    tokenizer = AutoTokenizer.from_pretrained(ROBERTA_CHECKPOINT)
+    model = AutoModelForSequenceClassification.from_pretrained(
+        ROBERTA_CHECKPOINT, num_labels=len(CLASSES), label2id=label2id,
+        id2label={i: label for label, i in label2id.items()}).to(device)
+
+    encoded = tokenizer(train_texts, padding="max_length", truncation=True,
+                        max_length=MAX_LENGTH, return_tensors="pt")
+    targets = torch.tensor([label2id[label] for label in train_labels])
+    dataset = TensorDataset(encoded["input_ids"], encoded["attention_mask"], targets)
+    loader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=True,
+                        generator=torch.Generator().manual_seed(SEED))
+
+    optimizer = torch.optim.AdamW(model.parameters(), lr=2e-5, weight_decay=0.01)
+    total_steps = EPOCHS * len(loader)
+    scheduler = get_linear_schedule_with_warmup(
+        optimizer, num_warmup_steps=int(0.1 * total_steps), num_training_steps=total_steps)
+
+    for epoch in range(1, EPOCHS + 1):
+        model.train()
+        for input_ids, attention_mask, labels in loader:
+            optimizer.zero_grad()
+            loss = model(input_ids=input_ids.to(device), attention_mask=attention_mask.to(device),
+                         labels=labels.to(device)).loss
+            loss.backward()
+            optimizer.step()
+            scheduler.step()
+        if dev_texts is not None:
+            dev_f1 = per_class_scores(dev_labels, predict_roberta(model, tokenizer, dev_texts))
+            print(f"  RoBERTa epoch {epoch}: dev macro-F1 = {dev_f1['macro'][2]:.3f}")
+    return model, tokenizer
+
+
+def predict_roberta(model, tokenizer, texts):
+    import torch
+    device = next(model.parameters()).device
+    model.eval()
+    predictions = []
+    with torch.no_grad():
+        for start in range(0, len(texts), BATCH_SIZE):
+            batch = tokenizer(texts[start:start + BATCH_SIZE], padding=True, truncation=True,
+                              max_length=MAX_LENGTH, return_tensors="pt").to(device)
+            ids = model(**batch).logits.argmax(dim=1).tolist()
+            predictions += [model.config.id2label[i] for i in ids]
+    return predictions
+
+
+class RobertaClassifier:
+    def fit(self, texts, labels, dev_texts=None, dev_labels=None):
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        if os.path.isdir(ROBERTA_DIR):  # re-use the model fine-tuned on an earlier run
+            print(f"  loading fine-tuned RoBERTa from {ROBERTA_DIR}")
+            self.tokenizer = AutoTokenizer.from_pretrained(ROBERTA_DIR)
+            self.model = AutoModelForSequenceClassification.from_pretrained(ROBERTA_DIR)
+            self.model.to(torch_device())
+        else:
+            self.model, self.tokenizer = finetune_roberta(texts, labels, dev_texts, dev_labels)
+            self.model.save_pretrained(ROBERTA_DIR)
+            self.tokenizer.save_pretrained(ROBERTA_DIR)
+        return self
+
+    def predict(self, texts):
+        return predict_roberta(self.model, self.tokenizer, texts)
+
+
+# --- Error analysis helpers -------------------------------------------------------------
+
+def confusion_matrix(gold, pred):
+    """counts[g][p] = number of sentences with gold label g predicted as p."""
+    counts = {g: {p: 0 for p in CLASSES} for g in CLASSES}
+    for g, p in zip(gold, pred):
+        counts[g][p] += 1
+    return counts
+
+
+def write_confusion(f, name, gold, pred):
+    counts = confusion_matrix(gold, pred)
+    f.write(f"{name} (rows = gold, columns = predicted)\n")
+    f.write("gold\\pred," + ",".join(CLASSES) + "\n")
+    for g in CLASSES:
+        f.write(g + "," + ",".join(str(counts[g][p]) for p in CLASSES) + "\n")
+    f.write("\n")
+
+
+# The three baseline dev errors discussed in the report.
+ERROR_EXAMPLES = ["s901352", "s757037", "s158075"]
+
+
+def run_part3():
+    os.makedirs(OUT_DIR, exist_ok=True)
+    train, dev = split_train_dev(load_tsv(TRAIN_FILE))
+    test = load_tsv(TEST_FILE) if os.path.exists(TEST_FILE) else None
+    splits = {"train": train, "dev": dev, "test": test}
+    texts = {name: [r[1] for r in rows] for name, rows in splits.items() if rows}
+    gold = {name: [r[2] for r in rows] for name, rows in splits.items() if rows}
+    print(f"\nPart 3: {len(train)} train / {len(dev)} dev / "
+          f"{len(test) if test else 'no'} test sentences")
+
+    # 1) Baseline and improved system, both trained on the training split only.
+    baseline = BaselineSVM().fit(texts["train"], gold["train"])
+    improved = RobertaClassifier().fit(texts["train"], gold["train"], texts["dev"], gold["dev"])
+    systems = {"baseline": baseline, "improved": improved}
+    predictions = {(s, split): systems[s].predict(texts[split])
+                   for s in systems for split in texts}
+
+    # 2) classification.csv in the required format
+    with open("classification.csv", "w", newline="") as f:
+        f.write("system,split,p-pos,r-pos,f-pos,p-neg,r-neg,f-neg,p-neu,r-neu,f-neu,"
+                "p-macro,r-macro,f-macro\n")
+        for s in systems:
+            for split in ["train", "dev", "test"]:
+                if split in texts:
+                    fields = scores_to_fields(per_class_scores(gold[split], predictions[(s, split)]))
+                else:  # test set not released yet: placeholder zeros (replaced once it is)
+                    print(f"  WARNING: {TEST_FILE} not found, writing zeros for {s},test")
+                    fields = ["0"] * 12
+                f.write(f"{s},{split}," + ",".join(fields) + "\n")
+    for s in systems:
+        for split in texts:
+            print(f"  {s:8s} {split:5s} macro-F1 = "
+                  f"{per_class_scores(gold[split], predictions[(s, split)])['macro'][2]:.3f}")
+
+    # 3) Dev comparison of all systems tried (same 1,600 dev sentences for every system)
+    with open(os.path.join(OUT_DIR, "part3_dev_comparison.csv"), "w") as f:
+        f.write("system,train_macro_f1,dev_macro_f1,dev_f_pos,dev_f_neg,dev_f_neu\n")
+
+        def write_row(name, train_pred, dev_pred):
+            tr = per_class_scores(gold["train"], train_pred)
+            dv = per_class_scores(gold["dev"], dev_pred)
+            f.write(f"{name},{fmt(tr['macro'][2])},{fmt(dv['macro'][2])},"
+                    + ",".join(fmt(dv[c][2]) for c in CLASSES) + "\n")
+            print(f"  {name:55s} dev macro-F1 = {dv['macro'][2]:.3f}")
+
+        write_row("Baseline: BOW counts + SVC (RBF) C=1000",
+                  predictions[("baseline", "train")], predictions[("baseline", "dev")])
+        for name, make in classical_systems().items():
+            model = make().fit(texts["train"], gold["train"])
+            write_row(name, model.predict(texts["train"]), model.predict(texts["dev"]))
+        write_row("Improved: fine-tuned roberta-base",
+                  predictions[("improved", "train")], predictions[("improved", "dev")])
+
+    # 4) Error analysis material: confusion matrices and all baseline dev errors
+    with open(os.path.join(OUT_DIR, "part3_confusion.csv"), "w") as f:
+        for s in systems:
+            for split in texts:
+                if split != "train":
+                    write_confusion(f, f"{s} {split}", gold[split], predictions[(s, split)])
+    with open(os.path.join(OUT_DIR, "part3_baseline_dev_errors.tsv"), "w") as f:
+        f.write("id\tgold\tbaseline\timproved\ttext\n")
+        for i, row in enumerate(dev):
+            b, imp = predictions[("baseline", "dev")][i], predictions[("improved", "dev")][i]
+            if b != row[2]:
+                f.write(f"{row[0]}\t{row[2]}\t{b}\t{imp}\t{row[1]}\n")
+    print("  Error examples (id, gold, baseline, improved):")
+    for i, row in enumerate(dev):
+        if row[0] in ERROR_EXAMPLES:
+            print(f"    {row[0]} {row[2]} {predictions[('baseline', 'dev')][i]} "
+                  f"{predictions[('improved', 'dev')][i]}: {row[1]}")
 
 
 # =============================================================================
@@ -482,3 +760,5 @@ if __name__ == "__main__":
         run_part1()
     if "2" in parts:
         run_part2()
+    if "3" in parts:
+        run_part3()

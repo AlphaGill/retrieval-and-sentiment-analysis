@@ -1,0 +1,59 @@
+\textbf{Data and preprocessing.} 33{,}494 verses (OT 20{,}766, NT 7{,}112, Quran 5{,}616), each one
+document. We reuse the Coursework~1 tokeniser (runs of letters/digits), case-fold, and remove the course
+stopword list (\texttt{englishST.txt}). We do \emph{not} stem, so the tables show real words.
+Case folding merges the OT's ``LORD'' (the translation's rendering of the divine name, in 5{,}002 OT
+verses) with ``Lord''. MI and $\chi^2$ use verse counts ($N_{11}$ = target verses containing the token,
+etc.), with one corpus as the target and the other two together as the non-target class. Tokens in
+fewer than 10 verses in total are ignored. Both scores were checked on the Lecture~15 example (MI
+$=0.278$ bits, $\chi^2=72$).
+
+\begin{table}[H]
+\centering\scriptsize
+\begin{tabular}{c}
+\textbf{NT} \\ \input{tables/tokens_NT} \\[2pt]
+\textbf{OT} \\ \input{tables/tokens_OT} \\[2pt]
+\textbf{Quran} \\ \input{tables/tokens_Quran}
+\end{tabular}
+\caption{Top-10 tokens by MI and $\chi^2$ for each target corpus. tgt\%/oth\% = percentage of verses
+in the target corpus / in the other two corpora that contain the token. $\downarrow$ marks tokens that
+are \emph{less} common in the target corpus than in the others.}
+\label{tab:tokens}
+\end{table}
+
+\textbf{MI vs.\ $\chi^2$.} The two lists share most of their words but order them differently. MI
+weights each cell by its probability, so it favours \emph{frequent} tokens that split the classes
+moderately well: \emph{god} (35\% vs.\ 12\% of verses) is MI's top Quran word but only second for
+$\chi^2$, and MI puts \emph{lord}, \emph{israel}, \emph{king}, \emph{land} into the NT list.
+$\chi^2$ measures deviation from independence, so it prefers tokens that are almost \emph{exclusive} to
+one class even when they are rarer: \emph{paul}, \emph{peter}, \emph{john} (NT), \emph{revelations},
+\emph{guidance}, \emph{deeds} (Quran). It drops the frequent but less exclusive tokens.
+
+\textbf{Strength is not direction.} Both scores are symmetric in the two classes. Each measures how
+strongly the presence of a token is associated with the class, not which way. Several top tokens are
+\emph{under}-represented in the target ($\downarrow$): \emph{lord} is in 8\% of NT verses but 24\% of
+the others, and \emph{israel} is in 0.4\% of Quran verses vs.\ 7.5\%. The OT lists are dominated by
+what the OT \emph{lacks}: \emph{jesus}, \emph{christ}, \emph{muhammad}, \emph{believers},
+\emph{faith}, all with 0--2 OT verses. This happens because the OT is 62\% of all verses, so its
+``other'' class is the small NT+Quran set, and that set's most distinctive words appear in the OT
+list. The rankings must therefore be read together with the rates: only the tokens without
+$\downarrow$ characterise the target.
+
+\textbf{What the rankings say about the corpora.} The \textbf{NT} is about people and a person:
+\emph{jesus} (12\% vs.\ 0.1\%), \emph{christ}, \emph{disciples}, \emph{paul}, \emph{peter},
+\emph{john}, plus \emph{spirit}. The \textbf{OT} is about a nation's history: \emph{israel},
+\emph{king}, \emph{judah} (3.3\% vs.\ 0.07\%) and \emph{lord}. The \textbf{Quran} is about belief and
+its consequences: \emph{believers}/\emph{unbelievers}, \emph{torment}, \emph{guidance},
+\emph{revelations}, \emph{messenger}, \emph{deeds}. It is also far more \emph{homogeneous}: a third of
+its verses contain \emph{god}, and its top tokens are formulaic words used in a few percent of all its
+verses.
+
+\textbf{Beyond content.} Several differences come from the \emph{translations} and the data rather than
+the original texts. (1) \emph{muhammad}, the top $\chi^2$ Quran token, is mostly a translator's
+insertion: 351 of the 369 Quran verses containing it have the parenthetical ``(Muhammad)'' added to say
+who is addressed. 24\% of Quran verses contain such parenthetical glosses, against under 1\% of Bible
+verses. (2) The Quran translation writes ``God'' rather than ``Allah'' (one occurrence), which shares
+the token \emph{god} with the Bible. A translation using ``Allah'' would produce a perfectly exclusive
+token. (3) The OT's ``LORD'' convention makes \emph{lord} an OT marker. (4) Style: the NT translation
+uses ``things'' heavily (\emph{things}: 7.8\% vs.\ 1.8\%, e.g.\ Paul's ``all things''). (5) Corpus
+sizes are unbalanced, which changes what each ``other'' class looks like (see above). Average verse
+lengths are similar (22--26 words), so length is not a major factor here.

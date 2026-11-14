@@ -1,0 +1,82 @@
+\textbf{Setup.} The 8{,}000 training sentences are shuffled with \texttt{random.Random(0)} and split
+\textbf{80\% train (6{,}400) / 20\% dev (1{,}600)}. Labels are unbalanced: 49\% neutral, 30\% positive,
+21\% negative. Everything learned or chosen (vocabularies, IDF, hyperparameters, number of epochs,
+the choice of final system) uses only these two splits, and every system is scored on the same 1{,}600
+dev sentences. Precision/recall/F1 are our own code (0/0 counts as 0), and the macro scores are
+unweighted means over the three classes. No external data is used. The only pretrained model is
+\texttt{roberta-base} (Liu et al., 2019), the plain pretrained checkpoint rather than a sentiment
+model. Its pretraining corpus (books, Wikipedia, news, web text) is not Yelp, but as a web-scale
+model it may have seen some of these reviews.
+
+\textbf{Baseline.} As in Lab~8: punctuation removed, lower-cased, whitespace-tokenised, word-count BOW
+over the training-split vocabulary (unseen words go to one OOV feature), and \texttt{SVC(C=1000)}. It
+\textbf{memorises the training split} (macro-F1 1.000) but reaches only \textbf{0.529} on dev. Negative
+is the weakest class (F1 0.342, recall 0.287): 151 of the 342 negative dev sentences are predicted
+neutral.
+
+\textbf{Three baseline errors (dev) and hypotheses.}
+\begin{enumerate}
+\item \emph{``Side note, I am absolutely positive they do not wash their hands after corn starching in
+the back. nice procedure''} (gold neg, predicted pos). The sentence's strongest lexical cues
+(\emph{positive}, \emph{absolutely}, \emph{nice}) are positive. Its negativity comes from sarcasm
+(``nice procedure'') and from world knowledge (not washing hands is unhygienic). A BOW model only sees
+the individual words.
+\item \emph{``When I moved out to Arizona, Walgreens was the most convenient place to go, and believe me
+I was NOT happy about it.''} (gold neg, predicted pos). This is negation scope: \emph{happy} and
+\emph{convenient} are positive features, and the \emph{not} that flips them is a separate,
+order-less feature. Lower-casing also removes the emphasis of ``NOT''.
+\item \emph{``The ambience is poor!!''} (gold neg, predicted neu). The sentence is short, with only
+three content features, so the classifier falls back towards the majority (neutral) class. The
+baseline also deletes ``!!'', which signals strong sentiment, and \emph{poor} is ambiguous in the
+training data (``poor service'' vs.\ ``poor guy'').
+\end{enumerate}
+
+\textbf{Improvements tried (Table~\ref{tab:dev}).} We changed one thing at a time, guided by these
+errors and by the baseline's train/dev gap.
+\textbf{A/B}: a regularised linear model on the same BOW (LinearSVC $C=0.1$, logistic regression)
+reduces overfitting (train F1 0.87--0.92) but barely helps dev (0.526--0.534). Overfitting is not the
+main problem; the features are.
+\textbf{C}: a new tokeniser that keeps ``!'' and ``?'' as tokens and splits ``n't'' into ``not'', plus
+tf-idf on unigrams \emph{and bigrams} (so ``not happy'' and ``is poor'' become features) and logistic
+regression: 0.550.
+\textbf{D}: balanced class weights, to counter the neutral bias seen in errors 2--3: negative F1 rises
+from 0.382 to 0.411 and macro-F1 to 0.556, the best classical system.
+\textbf{E}: marking the 3 words after a negator (\texttt{NOT\_happy}) brings nothing more (0.553).
+Bigrams already capture most short negations, and a fixed window cannot model scope.
+The classical systems all plateau around 0.55. DynaSent was built partly from sentences written to
+fool models, so sentiment is often implicit, sarcastic or compositional (errors 1--2), which word
+counts cannot represent. We therefore fine-tuned \textbf{\texttt{roberta-base}}, a contextual
+encoder that models word order and has broad prior knowledge of language. A linear head is trained
+together with the whole model on the training split only: AdamW, lr $2\times10^{-5}$, weight decay
+0.01, 10\% warm-up then linear decay, batch 32, max 128 tokens, \textbf{3 epochs fixed in advance}
+(final epoch kept, about 10 minutes on an Apple M5). Dev macro-F1 after epochs 1--3 was 0.706, 0.712
+and \textbf{0.731}. An earlier run with identical settings gave 0.721, because GPU (MPS) training is
+not bit-for-bit deterministic, so differences of about 0.01 between such systems should not be
+over-interpreted. The 0.18 gap to the best classical system is far larger than this.
+
+\begin{table}[H]
+\centering\small
+\input{tables/dev_comparison}
+\caption{All systems compared on the same dev split (macro-F1 on train and dev; per-class dev F1).}
+\label{tab:dev}
+\end{table}
+
+\begin{table}[H]
+\centering\scriptsize
+\input{tables/classification}
+\caption{Final results (\texttt{classification.csv}). Both systems are trained on the training split only.}
+\label{tab:final}
+\end{table}
+
+\textbf{Results.} On dev the improved system gains \textbf{+0.202 macro-F1} (0.529 $\to$ 0.731), and
+\emph{every} class improves: positive F1 $+0.198$, negative $+0.314$ (recall 0.287 $\to$ 0.617) and
+neutral $+0.093$. So the macro gain does not hide a class that got worse. The largest gain is on the
+class the baseline handled worst. It also overfits much less (train 0.870 vs.\ 1.000).
+It fixes 380 of the baseline's 647 dev errors, including errors 2 and 3 above (both now correctly
+negative). The sarcastic error 1 is still predicted positive. Its remaining 394 errors are mostly on
+the neutral/polar boundary (93 positive and 69 negative sentences predicted neutral, 142 neutral
+sentences predicted polar), plus implicit sentiment that needs world knowledge (``They have a huge
+line here and two counters open'', gold negative) and labels that look debatable (``He got all new
+tires, but the next day one popped'', gold positive). These are majority votes of five annotators,
+and some disagreement is inherent.
+\textbf{Test set}: TESTPLACEHOLDER
