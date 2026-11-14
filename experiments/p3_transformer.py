@@ -1,4 +1,10 @@
-"""Fine-tune plain pretrained RoBERTa using only the coursework train/dev split."""
+"""Fine-tune plain pretrained RoBERTa using only the coursework train/dev split.
+
+Run from the repository root: .venv/bin/python experiments/p3_transformer.py
+Reference MPS run (seed 0): dev macro-F1 0.681657, 0.718705, 0.720653;
+final train macro-F1 0.869253; training plus dev evaluation took 561.2 seconds.
+The saved checkpoint is always epoch 3, and test data is never loaded.
+"""
 
 import csv
 import random
