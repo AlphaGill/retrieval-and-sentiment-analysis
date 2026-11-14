@@ -174,6 +174,305 @@ def run_part1():
 
 
 # =============================================================================
+# PART 2: TEXT ANALYSIS (MI, chi-squared, LDA)
+# =============================================================================
+#
+# Each verse is one document. Preprocessing (reused from Coursework 1):
+#   tokenise into runs of letters/digits, case-fold, remove the course stopword
+#   list (englishST.txt). No stemming, so that the top-word tables stay readable.
+# Tokens that appear in fewer than MIN_DOCS verses (over all three corpora) are
+# ignored for the MI / chi-squared rankings.
+
+CORPORA_FILE = os.path.join(DATA_DIR, "bible_and_quran.tsv")
+STOPWORDS_FILE = os.path.join(DATA_DIR, "englishST.txt")
+MIN_DOCS = 10
+TOKEN_RE = re.compile(r"[^\W_]+")  # runs of letters/digits
+
+
+def load_stopwords(path=STOPWORDS_FILE):
+    with open(path, encoding="utf-8") as f:
+        return {line.strip().lower() for line in f if line.strip()}
+
+
+def preprocess(text, stopwords):
+    return [t for t in TOKEN_RE.findall(text.lower()) if t not in stopwords]
+
+
+def load_corpora(path=CORPORA_FILE):
+    """Return parallel lists: corpus name of each verse, and its raw text."""
+    names, texts = [], []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if not line.strip():
+                continue
+            name, text = line.split("\t", 1)
+            names.append(name.strip())
+            texts.append(text)
+    return names, texts
+
+
+def mutual_information(n11, n10, n01, n00):
+    """MI in bits (Manning et al. 2008 / Lecture 15). A term with a zero count contributes 0.
+
+    n11: target docs containing the term     n10: non-target docs containing the term
+    n01: target docs without the term        n00: non-target docs without the term
+    """
+    n = n11 + n10 + n01 + n00
+    n1_ = n11 + n10  # docs containing the term
+    n0_ = n01 + n00  # docs not containing the term
+    n_1 = n11 + n01  # target docs
+    n_0 = n10 + n00  # non-target docs
+    total = 0.0
+    for count, row, col in [(n11, n1_, n_1), (n01, n0_, n_1), (n10, n1_, n_0), (n00, n0_, n_0)]:
+        if count > 0:
+            total += (count / n) * math.log2(n * count / (row * col))
+    return total
+
+
+def chi_squared(n11, n10, n01, n00):
+    """Chi-squared statistic for the 2x2 table (Lecture 15)."""
+    n = n11 + n10 + n01 + n00
+    denominator = (n11 + n01) * (n11 + n10) * (n10 + n00) * (n01 + n00)
+    if denominator == 0:
+        return 0.0
+    return n * (n11 * n00 - n10 * n01) ** 2 / denominator
+
+
+def check_mi_chi2():
+    """Lecture 15 worked example: term in 80/100 docs of A and 20/100 docs of B."""
+    assert round(mutual_information(80, 20, 20, 80), 3) == 0.278
+    assert round(chi_squared(80, 20, 20, 80), 3) == 72.0
+
+
+def token_scores(doc_tokens, names, target, min_docs=MIN_DOCS):
+    """MI, chi2 and the four counts for every token, with `target` vs the other corpora."""
+    n_target = sum(1 for c in names if c == target)
+    n_other = len(names) - n_target
+    df_target = defaultdict(int)  # verses in the target corpus that contain the token
+    df_other = defaultdict(int)   # verses in the other corpora that contain the token
+    for tokens, corpus in zip(doc_tokens, names):
+        for t in set(tokens):
+            if corpus == target:
+                df_target[t] += 1
+            else:
+                df_other[t] += 1
+
+    rows = []
+    for t in set(df_target) | set(df_other):
+        n11, n10 = df_target[t], df_other[t]
+        if n11 + n10 < min_docs:
+            continue
+        n01, n00 = n_target - n11, n_other - n10
+        rows.append({
+            "token": t,
+            "mi": mutual_information(n11, n10, n01, n00),
+            "chi2": chi_squared(n11, n10, n01, n00),
+            "n11": n11, "n10": n10, "n01": n01, "n00": n00,
+            "rate_target": n11 / n_target,  # fraction of target verses with the token
+            "rate_other": n10 / n_other,    # fraction of other verses with the token
+        })
+    return rows
+
+
+def run_lda(doc_tokens, names, num_topics=20, seed=0, passes=30, iterations=400):
+    """Train ONE LDA model on all verses; return the model, topic distributions and
+    per-corpus topic averages.
+
+    Settings (gensim LdaModel): 20 topics, random_state=0, passes=30, iterations=400,
+    alpha and eta learned from the data ("auto"), and BATCH training (update_every=0,
+    chunksize = whole corpus) instead of gensim's default online updates. Tokens in fewer
+    than MIN_DOCS verses are dropped from the dictionary. With the default online
+    settings the topics were mixtures of frequent words (c_v coherence 0.337); batch
+    training gave clearly coherent topics (c_v 0.388). See experiments/lda_settings*.py.
+    """
+    from gensim.corpora import Dictionary
+    from gensim.models import LdaModel
+
+    dictionary = Dictionary(doc_tokens)
+    dictionary.filter_extremes(no_below=MIN_DOCS, no_above=1.0, keep_n=None)
+    bows = [dictionary.doc2bow(tokens) for tokens in doc_tokens]
+    lda = LdaModel(corpus=bows, id2word=dictionary, num_topics=num_topics,
+                   random_state=seed, passes=passes, iterations=iterations,
+                   alpha="auto", eta="auto", update_every=0, chunksize=len(bows))
+
+    # theta[d][k]: full topic distribution of verse d (minimum_probability=0 keeps all 20)
+    theta = []
+    for bow in bows:
+        dist = [0.0] * num_topics
+        for k, p in lda.get_document_topics(bow, minimum_probability=0):
+            dist[k] = p
+        theta.append(dist)
+
+    # average topic probability per corpus = sum over its verses / number of its verses
+    averages = {}
+    for corpus in sorted(set(names)):
+        rows = [theta[d] for d in range(len(names)) if names[d] == corpus]
+        averages[corpus] = [sum(r[k] for r in rows) / len(rows) for k in range(num_topics)]
+    return lda, theta, averages
+
+
+def run_part2():
+    check_mi_chi2()
+    os.makedirs(OUT_DIR, exist_ok=True)
+    stopwords = load_stopwords()
+    names, texts = load_corpora()
+    doc_tokens = [preprocess(t, stopwords) for t in texts]
+    corpora = sorted(set(names))
+    print("\nPart 2: verses per corpus:", {c: names.count(c) for c in corpora})
+
+    # --- MI and chi-squared: one ranked list per corpus per method ---
+    for target in corpora:
+        rows = token_scores(doc_tokens, names, target)
+        for method in ["mi", "chi2"]:
+            ranked = sorted(rows, key=lambda r: (-r[method], r["token"]))
+            with open(os.path.join(OUT_DIR, f"part2_{method}_{target}.csv"), "w") as f:
+                f.write("token,score\n")
+                for r in ranked:
+                    f.write(f"{r['token']},{r[method]:.6f}\n")
+            # top 10 with counts and rates, for the report tables
+            with open(os.path.join(OUT_DIR, f"part2_{method}_{target}_top10.csv"), "w") as f:
+                f.write("rank,token,score,n11,n10,n01,n00,rate_target,rate_other\n")
+                for i, r in enumerate(ranked[:10], start=1):
+                    f.write(f"{i},{r['token']},{r[method]:.4f},{r['n11']},{r['n10']},{r['n01']},"
+                            f"{r['n00']},{r['rate_target']:.4f},{r['rate_other']:.4f}\n")
+            print(f"  {target} {method:4s}: " + ", ".join(r["token"] for r in ranked[:10]))
+
+    # --- LDA with 20 topics on all verses ---
+    lda, theta, averages = run_lda(doc_tokens, names)
+    with open(os.path.join(OUT_DIR, "part2_lda_corpus_topic_averages.csv"), "w") as f:
+        f.write("topic," + ",".join(corpora) + ",top_words\n")
+        for k in range(lda.num_topics):
+            words = " ".join(w for w, _ in lda.show_topic(k, 10))
+            f.write(f"{k}," + ",".join(f"{averages[c][k]:.4f}" for c in corpora) + f",{words}\n")
+
+    with open(os.path.join(OUT_DIR, "part2_lda_topics.txt"), "w") as f:
+        for corpus in corpora:
+            top3 = sorted(range(lda.num_topics), key=lambda k: -averages[corpus][k])[:3]
+            f.write(f"=== {corpus}: top 3 topics {top3} ===\n")
+            for k in top3:
+                f.write(f"Topic {k} (average probability {averages[corpus][k]:.4f})\n")
+                for w, p in lda.show_topic(k, 10):
+                    f.write(f"  {w}\t{p:.4f}\n")
+            f.write("\n")
+        # the 5 verses with the highest probability for each topic, to help label topics
+        f.write("=== Highest-probability verses per topic ===\n")
+        for k in range(lda.num_topics):
+            best = sorted(range(len(texts)), key=lambda d: -theta[d][k])[:5]
+            f.write(f"Topic {k}: " + " ".join(w for w, _ in lda.show_topic(k, 10)) + "\n")
+            for d in best:
+                f.write(f"  [{names[d]} {theta[d][k]:.3f}] {texts[d][:200]}\n")
+    for corpus in corpora:
+        top = max(range(lda.num_topics), key=lambda k: averages[corpus][k])
+        print(f"  LDA top topic for {corpus}: {top} ({averages[corpus][top]:.3f})")
+
+
+# =============================================================================
+# PART 3: SENTIMENT CLASSIFICATION
+# =============================================================================
+#
+# Data: train.tsv (8,000 DynaSent sentences) is shuffled with SEED and split
+# 80% train / 20% dev. Everything (vocabulary, IDF, hyperparameters, the choice
+# of the improved system) is decided on these two splits only. The test set is
+# used once at the very end (if data/test.tsv exists).
+
+TRAIN_FILE = os.path.join(DATA_DIR, "train.tsv")
+TEST_FILE = os.path.join(DATA_DIR, "test.tsv")
+SEED = 0
+DEV_FRACTION = 0.2
+CLASSES = ["positive", "negative", "neutral"]   # order used in classification.csv
+SHORT = {"positive": "pos", "negative": "neg", "neutral": "neu"}
+
+
+def load_tsv(path):
+    """Return a list of (id, text, sentiment) from a tab-separated file with a header."""
+    rows = []
+    with open(path, encoding="utf-8") as f:
+        reader = csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
+        for r in reader:
+            rows.append((r["id"], r["text"], r["sentiment"].strip()))
+    return rows
+
+
+def split_train_dev(rows):
+    import random
+    rows = list(rows)
+    random.Random(SEED).shuffle(rows)
+    n_dev = int(len(rows) * DEV_FRACTION)
+    return rows[n_dev:], rows[:n_dev]
+
+
+def per_class_scores(gold, pred):
+    """Precision, recall, F1 for each class plus their macro-averages. 0/0 counts as 0."""
+    scores = {}
+    for c in CLASSES:
+        tp = sum(1 for g, p in zip(gold, pred) if g == c and p == c)
+        n_pred = sum(1 for p in pred if p == c)
+        n_gold = sum(1 for g in gold if g == c)
+        precision = tp / n_pred if n_pred else 0.0
+        recall = tp / n_gold if n_gold else 0.0
+        f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+        scores[c] = (precision, recall, f1)
+    scores["macro"] = tuple(sum(scores[c][i] for c in CLASSES) / len(CLASSES) for i in range(3))
+    return scores
+
+
+def scores_to_fields(scores):
+    """The 12 numbers of one classification.csv row, in the required order."""
+    fields = []
+    for c in CLASSES + ["macro"]:
+        fields += [fmt(x) for x in scores[c]]
+    return fields
+
+
+# --- Baseline (Lab 8): punctuation stripped, lower-cased, whitespace split, raw word
+# counts (BOW) with an OOV column, and an SVM with C=1000 (sklearn SVC, default RBF kernel).
+
+PUNCTUATION_RE = re.compile(r"[!\"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~]")
+
+
+def baseline_tokenise(text):
+    return PUNCTUATION_RE.sub("", text).lower().split()
+
+
+def build_vocab(token_lists):
+    """word -> column id, built from the TRAINING split only. Last column = out-of-vocabulary."""
+    vocab = sorted({w for tokens in token_lists for w in tokens})
+    word2id = {w: i for i, w in enumerate(vocab)}
+    word2id["<OOV>"] = len(word2id)
+    return word2id
+
+
+def bow_matrix(token_lists, word2id):
+    """Sparse count matrix: one row per sentence, one column per vocabulary word (+ OOV)."""
+    from scipy.sparse import dok_matrix
+    X = dok_matrix((len(token_lists), len(word2id)))
+    oov = word2id["<OOV>"]
+    for i, tokens in enumerate(token_lists):
+        for w in tokens:
+            X[i, word2id.get(w, oov)] += 1
+    return X.tocsr()
+
+
+class BaselineSVM:
+    def fit(self, texts, labels):
+        from sklearn.svm import SVC
+        tokens = [baseline_tokenise(t) for t in texts]
+        self.word2id = build_vocab(tokens)
+        self.model = SVC(C=1000, random_state=SEED)
+        self.model.fit(bow_matrix(tokens, self.word2id), labels)
+        return self
+
+    def predict(self, texts):
+        tokens = [baseline_tokenise(t) for t in texts]
+        return list(self.model.predict(bow_matrix(tokens, self.word2id)))
+
+
+def main_part3_placeholder():
+    pass
+
+
+# =============================================================================
 # MAIN
 # =============================================================================
 
@@ -181,3 +480,5 @@ if __name__ == "__main__":
     parts = sys.argv[1:] or ["1", "2", "3"]
     if "1" in parts:
         run_part1()
+    if "2" in parts:
+        run_part2()
