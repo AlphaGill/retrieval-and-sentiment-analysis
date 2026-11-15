@@ -275,26 +275,32 @@ def token_scores(doc_tokens, names, target, min_docs=MIN_DOCS):
     return rows
 
 
-def run_lda(doc_tokens, names, num_topics=20, seed=0, passes=30, iterations=400):
-    """Train ONE LDA model on all verses; return the model, topic distributions and
-    per-corpus topic averages.
+def run_lda(doc_tokens, names, num_topics=20, seed=0, passes=30, iterations=400, batch=True):
+    """Train ONE LDA model on all verses; return the model, topic distributions,
+    per-corpus topic averages and the c_v topic coherence.
 
     Settings (gensim LdaModel): 20 topics, random_state=0, passes=30, iterations=400,
     alpha and eta learned from the data ("auto"), and BATCH training (update_every=0,
-    chunksize = whole corpus) instead of gensim's default online updates. Tokens in fewer
-    than MIN_DOCS verses are dropped from the dictionary. With the default online
-    settings the topics were mixtures of frequent words (c_v coherence 0.337); batch
-    training gave clearly coherent topics (c_v 0.388). See experiments/lda_settings*.py.
+    chunksize = whole corpus) instead of gensim's default online updates (batch=False,
+    which updates the model after every chunk of 2,000 verses). Tokens in fewer than
+    MIN_DOCS verses are dropped from the dictionary. run_part2() compares the two
+    (outputs/part2_lda_online_vs_batch.csv).
     """
     from gensim.corpora import Dictionary
-    from gensim.models import LdaModel
+    from gensim.models import CoherenceModel, LdaModel
 
     dictionary = Dictionary(doc_tokens)
     dictionary.filter_extremes(no_below=MIN_DOCS, no_above=1.0, keep_n=None)
     bows = [dictionary.doc2bow(tokens) for tokens in doc_tokens]
+    if batch:
+        updates = dict(update_every=0, chunksize=len(bows))
+    else:
+        updates = dict(update_every=1, chunksize=2000)  # gensim's default (online)
     lda = LdaModel(corpus=bows, id2word=dictionary, num_topics=num_topics,
                    random_state=seed, passes=passes, iterations=iterations,
-                   alpha="auto", eta="auto", update_every=0, chunksize=len(bows))
+                   alpha="auto", eta="auto", **updates)
+    coherence = CoherenceModel(model=lda, texts=doc_tokens, dictionary=dictionary,
+                               coherence="c_v", processes=1).get_coherence()
 
     # theta[d][k]: full topic distribution of verse d (minimum_probability=0 keeps all 20)
     theta = []
@@ -309,7 +315,16 @@ def run_lda(doc_tokens, names, num_topics=20, seed=0, passes=30, iterations=400)
     for corpus in sorted(set(names)):
         rows = [theta[d] for d in range(len(names)) if names[d] == corpus]
         averages[corpus] = [sum(r[k] for r in rows) / len(rows) for k in range(num_topics)]
-    return lda, theta, averages
+    return lda, theta, averages, coherence
+
+
+def write_lda_summary(f, name, lda, averages, coherence):
+    """One row per corpus: its top topic, that topic's average and top words."""
+    print(f"  LDA {name} training: c_v coherence = {coherence:.3f}")
+    for corpus, avg in averages.items():
+        k = max(range(len(avg)), key=lambda t: avg[t])
+        words = " ".join(w for w, _ in lda.show_topic(k, 8))
+        f.write(f"{name},{coherence:.3f},{corpus},{k},{avg[k]:.3f},{words}\n")
 
 
 def run_part2():
@@ -339,7 +354,15 @@ def run_part2():
             print(f"  {target} {method:4s}: " + ", ".join(r["token"] for r in ranked[:10]))
 
     # --- LDA with 20 topics on all verses ---
-    lda, theta, averages = run_lda(doc_tokens, names)
+    lda, theta, averages, coherence = run_lda(doc_tokens, names)
+
+    # Why batch training: compare with gensim's default online training (all else equal)
+    online_lda, _, online_averages, online_coherence = run_lda(doc_tokens, names, batch=False)
+    with open(os.path.join(OUT_DIR, "part2_lda_online_vs_batch.csv"), "w") as f:
+        f.write("training,c_v,corpus,top_topic,average,top_words\n")
+        write_lda_summary(f, "online", online_lda, online_averages, online_coherence)
+        write_lda_summary(f, "batch", lda, averages, coherence)
+
     with open(os.path.join(OUT_DIR, "part2_lda_corpus_topic_averages.csv"), "w") as f:
         f.write("topic," + ",".join(corpora) + ",top_words\n")
         for k in range(lda.num_topics):
@@ -534,7 +557,7 @@ def classical_systems():
 
     return {
         "A: BOW counts + LinearSVC C=0.1": lambda: SklearnTextClassifier(
-            counts(), LinearSVC(C=0.1)),
+            counts(), LinearSVC(C=0.1, random_state=SEED)),
         "B: BOW counts + LogReg C=1": lambda: SklearnTextClassifier(
             counts(), LogisticRegression(C=1, max_iter=2000)),
         "C: new tokeniser + tf-idf 1-2 grams + LogReg C=10": lambda: SklearnTextClassifier(
@@ -559,6 +582,7 @@ def classical_systems():
 # test set is evaluated with exactly the same model.
 
 ROBERTA_CHECKPOINT = "roberta-base"
+ROBERTA_REVISION = "e2da8e2f811d1448a5b465c236feacd80ffbac7b"  # exact HuggingFace version used
 ROBERTA_DIR = os.path.join("models", "roberta_sentiment")
 BATCH_SIZE = 32
 MAX_LENGTH = 128
@@ -591,9 +615,9 @@ def finetune_roberta(train_texts, train_labels, dev_texts=None, dev_labels=None)
     set_torch_seeds()
     device = torch_device()
     label2id = {label: i for i, label in enumerate(CLASSES)}
-    tokenizer = AutoTokenizer.from_pretrained(ROBERTA_CHECKPOINT)
+    tokenizer = AutoTokenizer.from_pretrained(ROBERTA_CHECKPOINT, revision=ROBERTA_REVISION)
     model = AutoModelForSequenceClassification.from_pretrained(
-        ROBERTA_CHECKPOINT, num_labels=len(CLASSES), label2id=label2id,
+        ROBERTA_CHECKPOINT, revision=ROBERTA_REVISION, num_labels=len(CLASSES), label2id=label2id,
         id2label={i: label for label, i in label2id.items()}).to(device)
 
     encoded = tokenizer(train_texts, padding="max_length", truncation=True,
@@ -608,6 +632,8 @@ def finetune_roberta(train_texts, train_labels, dev_texts=None, dev_labels=None)
     scheduler = get_linear_schedule_with_warmup(
         optimizer, num_warmup_steps=int(0.1 * total_steps), num_training_steps=total_steps)
 
+    with open(os.path.join(OUT_DIR, "part3_roberta_epochs.csv"), "w") as f:
+        f.write("epoch,dev_macro_f1\n")
     for epoch in range(1, EPOCHS + 1):
         model.train()
         for input_ids, attention_mask, labels in loader:
@@ -617,9 +643,11 @@ def finetune_roberta(train_texts, train_labels, dev_texts=None, dev_labels=None)
             loss.backward()
             optimizer.step()
             scheduler.step()
-        if dev_texts is not None:
+        if dev_texts is not None:  # dev scores are only reported, never used for training
             dev_f1 = per_class_scores(dev_labels, predict_roberta(model, tokenizer, dev_texts))
             print(f"  RoBERTa epoch {epoch}: dev macro-F1 = {dev_f1['macro'][2]:.3f}")
+            with open(os.path.join(OUT_DIR, "part3_roberta_epochs.csv"), "a") as f:
+                f.write(f"{epoch},{fmt(dev_f1['macro'][2])}\n")
     return model, tokenizer
 
 

@@ -17,12 +17,12 @@ $\alpha=0.05$): paired, because both systems answer the same queries, so per-que
 \textbf{System 3 is the best system on five of the six measures}; System 2 has the best P@10.
 \begin{itemize}
 \item \textbf{P@10}: S2 (0.510) and S3 (0.500) differ on only 4 of the 10 queries, by one or two
-documents each way, so the difference is pure noise ($p=0.726$). \textbf{Not significant.}
+documents each way, so the difference is not statistically distinguishable from zero ($p=0.726$). \textbf{Not significant.}
 \item \textbf{R@50}: S3 beats S2 on 7 queries and loses on only 1, by large margins (up to $+0.33$),
 so the mean gap of 0.15 is consistent across queries ($p=0.010$). \textbf{Significant.}
 \item \textbf{r-precision}: S3 is better on 5 queries, worse on 1 and tied on 4; the gap of 0.076 is
 not consistent enough with only 10 queries ($p=0.068$). \textbf{Not significant.}
-\item \textbf{AP}: S3 (0.536) is 0.10 ahead of S1 (0.432), the largest mean gap in the table, yet
+\item \textbf{AP}: S3 (0.536) is 0.10 ahead of S1 (0.432), a substantial gap, yet
 $p=0.180$. Most of the gap comes from a single query (q5: S1 scores 0, S3 0.71); on the other nine
 queries the differences are small and S1 wins two of them. The high variance of the differences
 (s.d.\ 0.23) makes the mean gap unreliable. \textbf{Not significant.}

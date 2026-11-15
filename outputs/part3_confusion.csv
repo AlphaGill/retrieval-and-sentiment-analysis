@@ -6,7 +6,7 @@ neutral,103,68,615
 
 improved dev (rows = gold, columns = predicted)
 gold\pred,positive,negative,neutral
-positive,351,28,93
-negative,62,211,69
-neutral,80,62,644
+positive,344,31,97
+negative,63,204,75
+neutral,77,64,645
 

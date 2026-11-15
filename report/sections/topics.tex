@@ -1,9 +1,10 @@
 \textbf{Setup.} One gensim \texttt{LdaModel} on all 33{,}494 verses (same tokens as above, vocabulary
 restricted to tokens in $\ge 10$ verses), $k=20$, \texttt{random\_state=0}, \texttt{passes=30},
 \texttt{iterations=400}, $\alpha$ and $\eta$ learned (\texttt{"auto"}), and \textbf{batch} training
-(\texttt{update\_every=0}, one chunk). With gensim's default online training the topics were mixtures
-of frequent words. No topic contained \emph{jesus} or \emph{believers}, and the corpus averages were
-almost flat (c\_v coherence 0.337). Batch training gave coherent, corpus-specific topics (c\_v 0.388).
+(\texttt{update\_every=0}, one chunk). With gensim's default online training (otherwise identical) all
+three corpora had the \emph{same} top topic, a generic one (\emph{lord, people, israel, land, moses};
+averages 0.13--0.15), and the topics were less coherent (c\_v 0.378). Batch training gave distinct,
+corpus-specific top topics and higher coherence (c\_v 0.388).
 Each verse's full distribution (\texttt{minimum\_probability=0}) is averaged over the verses of each
 corpus. The three corpora have \emph{different} top topics (T9, T2, T7), so no tie-break was needed.
 Labels come from the top words and from reading the 5 most probable verses of each topic overall and
@@ -45,17 +46,18 @@ T4, T13 ``mercy \& good/evil'') hold 62\% of its probability mass, and its top t
 spread out}: its top topic has only 0.084, but it has the highest average in 12 of the 20 topics, including history (T2, T18),
 priests and offerings (T15, T19) and the Exodus (T3), which reflects its size and range of genres.
 (2) \textbf{Topics shared by two corpora but not the third.} The NT and OT share the
-\emph{narrative/everyday} topics that the Quran lacks: T8 family (\emph{sons, father, woman, wife,
+\emph{narrative/everyday} topics, which are much less prevalent in the Quran: T8 family (\emph{sons, father, woman, wife,
 mother, daughter}; 0.050/0.057 vs.\ 0.021), T0 food (\emph{eat, bread, drink}; 0.045/0.050 vs.\ 0.021)
 and T16 places (\emph{sea, gate, water, city, wilderness}; 0.053/0.055 vs.\ 0.022). The NT and Quran
 share \emph{eschatology and belief}: T4 (\emph{light, darkness, hell, fire, day}) has 0.049 in the NT
 against 0.020 in the OT, and T7 (\emph{fear, book, truth}) 0.046 vs.\ 0.021. The OT and Quran share
 the \emph{Moses} story: T3 (\emph{moses, egypt, pharaoh}) is 0.035 in the Quran vs.\ 0.029 in the NT,
 and the Quran verses that load on it retell Moses and the magicians.
-(3) \textbf{Comparison with MI/$\chi^2$.} The token rankings find exclusive \emph{markers}, often proper
-nouns (\emph{jesus}, \emph{judah}, \emph{muhammad}) and translation artifacts, and they say nothing
-about overlap. LDA groups words into themes and shows graded similarity between corpora, e.g.\ the
+(3) \textbf{Comparison with MI/$\chi^2$.} The token rankings find near-exclusive \emph{markers}, often proper
+nouns (\emph{jesus}, \emph{judah}, \emph{muhammad}) and translation artifacts. They are one-vs-rest,
+so overlap is visible only indirectly through the verse rates. LDA groups words into themes and shows graded similarity between corpora, e.g.\ the
 Quran is closer to the NT on judgement and belief and to the OT on Moses, which a one-vs-rest word
 ranking cannot show. LDA is noisier, though. T12 is a mixture, and frequent words (\emph{god},
 \emph{lord}, \emph{people}) appear in many topics. Most \emph{individual} topic differences are a few
-percentage points, while the MI/$\chi^2$ markers separate the corpora almost perfectly.
+percentage points, whereas some MI/$\chi^2$ markers are almost entirely corpus-specific, although each
+covers only a few percent of the verses.
