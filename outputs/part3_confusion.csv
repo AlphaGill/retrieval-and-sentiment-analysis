@@ -4,9 +4,21 @@ positive,240,65,167
 negative,93,98,151
 neutral,103,68,615
 
+baseline test (rows = gold, columns = predicted)
+gold\pred,positive,negative,neutral
+positive,243,43,160
+negative,86,81,150
+neutral,111,64,562
+
 improved dev (rows = gold, columns = predicted)
 gold\pred,positive,negative,neutral
 positive,344,31,97
 negative,63,204,75
 neutral,77,64,645
+
+improved test (rows = gold, columns = predicted)
+gold\pred,positive,negative,neutral
+positive,333,28,85
+negative,60,191,66
+neutral,83,52,602
 

@@ -83,4 +83,21 @@ sentences predicted polar), plus implicit sentiment that needs world knowledge (
 line here and two counters open'', gold negative) and labels that look debatable (``He got all new
 tires, but the next day one popped'', gold positive). These are majority votes of five annotators,
 and some disagreement is inherent.
-\textbf{Test set}: TESTPLACEHOLDER
+
+\textbf{Test set.} The 1{,}500 test sentences (no overlap with the training data; the same label
+distribution) were used once, at the end, with both systems unchanged: the baseline is retrained on
+the same training split with the same seed, and the improved system is the saved fine-tuned model.
+The improved system gains \textbf{+0.204 macro-F1 on test} (0.523 $\to$ 0.727), against $+0.191$ on dev.
+Every class improves again: positive $+0.173$ (0.549 $\to$ 0.722), negative $+0.329$
+(0.321 $\to$ 0.650) and neutral $+0.109$ (0.699 $\to$ 0.808). The pattern is the same as on dev.
+Negative is still the hardest class for both systems (improved recall 0.603: 66 of 317 negative
+test sentences are predicted neutral), and neutral is still the easiest.
+\textbf{Dev vs.\ test.} The results agree closely: the baseline moves from 0.529 to 0.523 and the
+improved system from 0.720 to 0.727. Both changes are within the $\pm$0.01 run-to-run variation we
+measured for RoBERTa, and within the sampling noise expected from 1{,}500--1{,}600 sentences. So there
+is \emph{no} significant difference between dev and test, and nothing suggests we overfitted to the
+dev split. This is expected: dev and test are random samples of the same DynaSent pool with the same
+class balance, and we used dev only for a handful of coarse choices (the system family, $C$ values
+and class weighting), not for extensive tuning. The baseline's train score of 1.000 against 0.52--0.53 on
+dev and test confirms that its weakness is overfitting to the training words rather than a mismatch
+between dev and test.
