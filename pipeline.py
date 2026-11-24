@@ -477,8 +477,9 @@ def run_part2():
     # --- LDA with 20 topics on all verses ---
     lda, theta, averages, coherence = run_lda(doc_tokens, names)
 
-    # Train a second model with gensim's default online training (all other settings unchanged), 
-    # to justify using batch training    online = run_lda(doc_tokens, names, batch=False)
+    # Train a second model with gensim's default online training (all other settings unchanged),
+    # to justify using batch training
+    online = run_lda(doc_tokens, names, batch=False)
     online_lda, online_theta, online_averages, online_coherence = online
     with open(os.path.join(OUT_DIR, "part2_lda_online_vs_batch.csv"), "w") as f:
         f.write("training,c_v,corpus,top_topic,average,top_words\n")

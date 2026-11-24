@@ -6,8 +6,15 @@ verses) with ``Lord''. MI and $\chi^2$ use verse counts ($N_{11}$ = target verse
 etc.), with one corpus as the target and the other two together as the non-target class. Tokens in
 fewer than 10 verses in total are ignored: counts that small are unreliable evidence about a corpus
 (a word in a handful of verses may be there by chance, a one-off name or a typo), so their scores would
-be noisy. This removes 9{,}914 of 13{,}460 token types but leaves every top-10 list unchanged. Both scores were checked on the Lecture~15 example (MI
-$=0.278$ bits, $\chi^2=72$).
+be noisy. This removes 9{,}914 of 13{,}460 token types but leaves every top-10 list unchanged.
+With $N_{1\cdot}=N_{11}+N_{10}$ (verses containing the token), $N_{\cdot 1}=N_{11}+N_{01}$ (target
+verses), and similarly $N_{0\cdot}$, $N_{\cdot 0}$, the two scores are
+\[
+\mathrm{MI} = \sum_{a,b\in\{0,1\}} \frac{N_{ab}}{N}\log_2\frac{N\,N_{ab}}{N_{a\cdot}\,N_{\cdot b}},
+\qquad
+\chi^2 = \frac{N\,(N_{11}N_{00}-N_{10}N_{01})^2}{N_{\cdot 1}\,N_{1\cdot}\,N_{0\cdot}\,N_{\cdot 0}},
+\]
+where a term of the MI sum with $N_{ab}=0$ counts as 0.
 
 \begin{table}[H]
 \centering\scriptsize
