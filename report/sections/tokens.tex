@@ -4,7 +4,9 @@ stopword list (\texttt{englishST.txt}). We do \emph{not} stem, so the tables sho
 Case folding merges the OT's ``LORD'' (the translation's rendering of the divine name, in 5{,}002 OT
 verses) with ``Lord''. MI and $\chi^2$ use verse counts ($N_{11}$ = target verses containing the token,
 etc.), with one corpus as the target and the other two together as the non-target class. Tokens in
-fewer than 10 verses in total are ignored. Both scores were checked on the Lecture~15 example (MI
+fewer than 10 verses in total are ignored: counts that small are unreliable evidence about a corpus
+(a word in a handful of verses may be there by chance, a one-off name or a typo), so their scores would
+be noisy. This removes 9{,}914 of 13{,}460 token types but leaves every top-10 list unchanged. Both scores were checked on the Lecture~15 example (MI
 $=0.278$ bits, $\chi^2=72$).
 
 \begin{table}[H]
