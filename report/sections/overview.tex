@@ -1,7 +1,7 @@
 All results come from a single, commented Python script, \texttt{code.py}
 (\texttt{python code.py [1|2|3]} runs one part; inputs are read from \texttt{data/}). It is written as
-plain functions so that each formula can be checked against the lectures, and it asserts the lecture
-worked examples for the IR measures and for MI/$\chi^2$. Libraries are used only where the spec allows:
+plain functions so that each formula is easy to check, and it verifies the MI/$\chi^2$
+implementation on a worked example before use. Libraries are used only where the spec allows:
 \texttt{scipy} for the $t$-test (and sparse matrices), \texttt{gensim} for LDA, and
 \texttt{scikit-learn}, \texttt{PyTorch} and HuggingFace \texttt{transformers} for the classifiers.
 All IR measures, MI, $\chi^2$, the baseline's BOW features and the classification metrics are our own

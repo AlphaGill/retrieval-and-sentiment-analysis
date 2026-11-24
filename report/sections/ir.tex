@@ -1,9 +1,14 @@
-All six measures are implemented from scratch in \texttt{code.py} and checked against the
-worked examples in the Lecture~9 slides (AP $=0.76$ and $0.207$; DCG@10 $=9.61$, nDCG@10 $=0.88$).
-For P@10, R@50, r-precision and AP every judged document counts as relevant; AP divides by the
-\emph{total} number of relevant documents. nDCG uses the graded relevance and the lecture definition
-$\mathrm{DCG}@k = rel_1 + \sum_{i=2}^{k} rel_i/\log_2 i$, normalised by the DCG@$k$ of the ideal
-ranking of all judged documents. To compare the best and second-best system on each measure we use a
+All six measures are implemented from scratch in \texttt{code.py}. For P@10, R@50, r-precision
+and AP every judged document counts as relevant (grades 1--3 all count as 1); AP divides by the
+\emph{total} number of relevant documents, so relevant documents that are never retrieved contribute 0.
+nDCG uses the graded relevance:
+\[
+\mathrm{DCG}@k = rel_1 + \sum_{i=2}^{k} \frac{rel_i}{\log_2 i}, \qquad
+\mathrm{nDCG}@k = \frac{\mathrm{DCG}@k}{\mathrm{iDCG}@k},
+\]
+where $rel_i$ is the grade of the document at rank $i$ (0 if it is not judged relevant) and
+$\mathrm{iDCG}@k$ is the DCG@$k$ of the ideal ranking: all judged documents of the query, sorted by
+grade. To compare the best and second-best system on each measure we use a
 \textbf{paired} two-tailed $t$-test over the 10 per-query scores (\texttt{scipy.stats.ttest\_rel},
 $\alpha=0.05$): paired, because both systems answer the same queries, so per-query difficulty cancels out.
 
