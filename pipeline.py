@@ -29,6 +29,10 @@ def fmt(x):
     return f"{x:.3f}"
 
 
+def mean(values):
+    return sum(values) / len(values)
+
+
 # =============================================================================
 # PART 1: IR EVALUATION
 # =============================================================================
@@ -43,15 +47,26 @@ def fmt(x):
 
 def load_system_results(path):
     """Return {system: {query: [doc ids in rank order]}}."""
-    rows = defaultdict(lambda: defaultdict(list))
+    # First collect (rank, doc) pairs for every system and query
+    pairs = defaultdict(lambda: defaultdict(list))
     with open(path) as f:
-        for r in csv.DictReader(f):
-            rows[int(r["system_number"])][int(r["query_number"])].append(
-                (int(r["rank_of_doc"]), int(r["doc_number"])))
-    # sort each ranking by rank, then keep only the doc ids
+        for row in csv.DictReader(f):
+            system = int(row["system_number"])
+            query = int(row["query_number"])
+            rank = int(row["rank_of_doc"])
+            doc = int(row["doc_number"])
+            pairs[system][query].append((rank, doc))
+
+    # Then sort each list by rank and keep only the doc ids
     results = {}
-    for system, queries in rows.items():
-        results[system] = {q: [doc for _, doc in sorted(docs)] for q, docs in queries.items()}
+    for system in pairs:
+        results[system] = {}
+        for query in pairs[system]:
+            ranked_pairs = sorted(pairs[system][query])  # sorts by rank (first element)
+            ranking = []
+            for rank, doc in ranked_pairs:
+                ranking.append(doc)
+            results[system][query] = ranking
     return results
 
 
@@ -59,22 +74,34 @@ def load_qrels(path):
     """Return {query: {doc id: relevance grade}}."""
     qrels = defaultdict(dict)
     with open(path) as f:
-        for r in csv.DictReader(f):
-            qrels[int(r["query_id"])][int(r["doc_id"])] = int(r["relevance"])
+        for row in csv.DictReader(f):
+            query = int(row["query_id"])
+            doc = int(row["doc_id"])
+            qrels[query][doc] = int(row["relevance"])
     return qrels
 
 
+def count_relevant(docs, relevant):
+    """How many of the given docs are relevant."""
+    count = 0
+    for doc in docs:
+        if doc in relevant:
+            count += 1
+    return count
+
+
 def precision_at_k(ranking, relevant, k):
-    return sum(1 for doc in ranking[:k] if doc in relevant) / k
+    return count_relevant(ranking[:k], relevant) / k
 
 
 def recall_at_k(ranking, relevant, k):
-    return sum(1 for doc in ranking[:k] if doc in relevant) / len(relevant)
+    return count_relevant(ranking[:k], relevant) / len(relevant)
 
 
 def r_precision(ranking, relevant):
     """Precision at rank r, where r is the number of relevant documents."""
-    return precision_at_k(ranking, relevant, len(relevant))
+    r = len(relevant)
+    return precision_at_k(ranking, relevant, r)
 
 
 def average_precision(ranking, relevant):
@@ -84,7 +111,7 @@ def average_precision(ranking, relevant):
     for i, doc in enumerate(ranking, start=1):
         if doc in relevant:
             hits += 1
-            total += hits / i
+            total += hits / i  # precision at rank i
     return total / len(relevant)
 
 
@@ -92,15 +119,26 @@ def dcg(gains, k):
     """Lecture 9 DCG: the first gain is not discounted, gain i (i >= 2) is divided by log2(i)."""
     score = 0.0
     for i, gain in enumerate(gains[:k], start=1):
-        score += gain if i == 1 else gain / math.log2(i)
+        if i == 1:
+            score += gain
+        else:
+            score += gain / math.log2(i)
     return score
 
 
 def ndcg_at_k(ranking, grades, k):
-    gains = [grades.get(doc, 0) for doc in ranking]
+    # gain of each retrieved doc = its relevance grade (0 if it was not judged relevant)
+    gains = []
+    for doc in ranking:
+        gains.append(grades.get(doc, 0))
+
+    # ideal ranking: all judged docs of the query, highest grade first
     ideal_gains = sorted(grades.values(), reverse=True)
+
     ideal = dcg(ideal_gains, k)
-    return dcg(gains, k) / ideal if ideal > 0 else 0.0
+    if ideal == 0:
+        return 0.0
+    return dcg(gains, k) / ideal
 
 
 IR_METRICS = ["P@10", "R@50", "r-precision", "AP", "nDCG@10", "nDCG@20"]
@@ -121,15 +159,22 @@ def evaluate_query(ranking, grades):
 
 def check_ir_metrics():
     """Sanity checks against the worked examples in the Lecture 9 slides."""
+    ranking = list(range(1, 11))  # docs 1..10, doc i at rank i
+
     # AP example: relevant docs at ranks 1, 2, 5, 9 (4 relevant in total) -> 3.04 / 4 = 0.76
-    ranking = list(range(1, 11))
     assert round(average_precision(ranking, {1, 2, 5, 9}), 2) == 0.76
+
     # AP example: relevant at ranks 3 and 7, but 3 relevant in total -> 0.62 / 3 = 0.207
-    assert abs(average_precision(ranking, {3, 7, 99}) - 0.207) < 0.002  # slide rounds 1/3+2/7 to 0.62
+    # (the slide rounds 1/3 + 2/7 to 0.62, so we allow a small tolerance)
+    assert abs(average_precision(ranking, {3, 7, 99}) - 0.207) < 0.002
+
     # DCG table: gains 3,2,3,0,0,1,2,2,3,0 -> DCG@10 = 9.61, nDCG@10 = 0.88
     gains = [3, 2, 3, 0, 0, 1, 2, 2, 3, 0]
     assert round(dcg(gains, 10), 2) == 9.61
-    grades = {doc: g for doc, g in zip(ranking, gains) if g > 0}
+    grades = {}
+    for doc, gain in zip(ranking, gains):
+        if gain > 0:
+            grades[doc] = gain
     assert round(ndcg_at_k(ranking, grades, 10), 2) == 0.88
     assert round(ndcg_at_k(ranking, grades, 5), 2) == 0.71
 
@@ -140,20 +185,31 @@ def run_part1():
     check_ir_metrics()
     results = load_system_results(os.path.join(DATA_DIR, "systemresults.csv"))
     qrels = load_qrels(os.path.join(DATA_DIR, "qrels.csv"))
+    systems = sorted(results)
 
     # scores[system][metric] = list of per-query scores (queries in order 1..10)
-    scores = {s: {m: [] for m in IR_METRICS} for s in sorted(results)}
+    scores = {}
+    for system in systems:
+        scores[system] = {}
+        for metric in IR_METRICS:
+            scores[system][metric] = []
 
     with open("ir_eval.csv", "w", newline="") as f:
         f.write("system_number,query_number," + ",".join(IR_METRICS) + "\n")
-        for system in sorted(results):
+        for system in systems:
             for query in sorted(results[system]):
                 row = evaluate_query(results[system][query], qrels[query])
-                for m in IR_METRICS:
-                    scores[system][m].append(row[m])
-                f.write(f"{system},{query}," + ",".join(fmt(row[m]) for m in IR_METRICS) + "\n")
-            means = [sum(scores[system][m]) / len(scores[system][m]) for m in IR_METRICS]
-            f.write(f"{system},mean," + ",".join(fmt(x) for x in means) + "\n")
+                fields = []
+                for metric in IR_METRICS:
+                    scores[system][metric].append(row[metric])
+                    fields.append(fmt(row[metric]))
+                f.write(f"{system},{query}," + ",".join(fields) + "\n")
+
+            # mean over the 10 queries (of the unrounded scores), rounded once at the end
+            mean_fields = []
+            for metric in IR_METRICS:
+                mean_fields.append(fmt(mean(scores[system][metric])))
+            f.write(f"{system},mean," + ",".join(mean_fields) + "\n")
 
     # Significance: for each metric, compare the best system against the second best
     # with a two-tailed paired t-test over the 10 queries (alpha = 0.05).
@@ -161,16 +217,24 @@ def run_part1():
     with open(os.path.join(OUT_DIR, "ir_significance.csv"), "w", newline="") as f:
         f.write("metric,best_system,best_mean,second_system,second_mean,t,p_value,significant\n")
         print("\nPart 1: best vs second-best system per metric (paired two-tailed t-test)")
-        for m in IR_METRICS:
-            ranked = sorted(scores, key=lambda s: sum(scores[s][m]), reverse=True)
-            best, second = ranked[0], ranked[1]
-            t, p = stats.ttest_rel(scores[best][m], scores[second][m])
-            mean_b = sum(scores[best][m]) / 10
-            mean_s = sum(scores[second][m]) / 10
-            sig = "yes" if p < 0.05 else "no"
-            f.write(f"{m},{best},{fmt(mean_b)},{second},{fmt(mean_s)},{t:.3f},{p:.3f},{sig}\n")
-            print(f"  {m:12s} best=S{best} ({mean_b:.3f})  2nd=S{second} ({mean_s:.3f})  "
-                  f"p={p:.3f}  significant={sig}")
+        for metric in IR_METRICS:
+            means = {}
+            for system in systems:
+                means[system] = mean(scores[system][metric])
+            ranked = sorted(systems, key=lambda system: means[system], reverse=True)
+            best = ranked[0]
+            second = ranked[1]
+
+            t, p = stats.ttest_rel(scores[best][metric], scores[second][metric])
+            if p < 0.05:
+                significant = "yes"
+            else:
+                significant = "no"
+
+            f.write(f"{metric},{best},{fmt(means[best])},{second},{fmt(means[second])},"
+                    f"{t:.3f},{p:.3f},{significant}\n")
+            print(f"  {metric:12s} best=S{best} ({means[best]:.3f})  "
+                  f"2nd=S{second} ({means[second]:.3f})  p={p:.3f}  significant={significant}")
 
 
 # =============================================================================
@@ -190,17 +254,27 @@ TOKEN_RE = re.compile(r"[^\W_]+")  # runs of letters/digits
 
 
 def load_stopwords(path=STOPWORDS_FILE):
+    stopwords = set()
     with open(path, encoding="utf-8") as f:
-        return {line.strip().lower() for line in f if line.strip()}
+        for line in f:
+            word = line.strip().lower()
+            if word:
+                stopwords.add(word)
+    return stopwords
 
 
 def preprocess(text, stopwords):
-    return [t for t in TOKEN_RE.findall(text.lower()) if t not in stopwords]
+    tokens = []
+    for token in TOKEN_RE.findall(text.lower()):
+        if token not in stopwords:
+            tokens.append(token)
+    return tokens
 
 
 def load_corpora(path=CORPORA_FILE):
     """Return parallel lists: corpus name of each verse, and its raw text."""
-    names, texts = [], []
+    names = []
+    texts = []
     with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.rstrip("\n")
@@ -223,20 +297,29 @@ def mutual_information(n11, n10, n01, n00):
     n0_ = n01 + n00  # docs not containing the term
     n_1 = n11 + n01  # target docs
     n_0 = n10 + n00  # non-target docs
+
+    # The four terms of the MI sum: (cell count, its row total, its column total)
+    terms = [
+        (n11, n1_, n_1),
+        (n01, n0_, n_1),
+        (n10, n1_, n_0),
+        (n00, n0_, n_0),
+    ]
     total = 0.0
-    for count, row, col in [(n11, n1_, n_1), (n01, n0_, n_1), (n10, n1_, n_0), (n00, n0_, n_0)]:
-        if count > 0:
-            total += (count / n) * math.log2(n * count / (row * col))
+    for count, row_total, col_total in terms:
+        if count > 0:  # a zero count contributes 0 (avoids log(0))
+            total += (count / n) * math.log2(n * count / (row_total * col_total))
     return total
 
 
 def chi_squared(n11, n10, n01, n00):
     """Chi-squared statistic for the 2x2 table (Lecture 15)."""
     n = n11 + n10 + n01 + n00
+    numerator = n * (n11 * n00 - n10 * n01) ** 2
     denominator = (n11 + n01) * (n11 + n10) * (n10 + n00) * (n01 + n00)
     if denominator == 0:
         return 0.0
-    return n * (n11 * n00 - n10 * n01) ** 2 / denominator
+    return numerator / denominator
 
 
 def check_mi_chi2():
@@ -247,28 +330,38 @@ def check_mi_chi2():
 
 def token_scores(doc_tokens, names, target, min_docs=MIN_DOCS):
     """MI, chi2 and the four counts for every token, with `target` vs the other corpora."""
-    n_target = sum(1 for c in names if c == target)
-    n_other = len(names) - n_target
-    df_target = defaultdict(int)  # verses in the target corpus that contain the token
-    df_other = defaultdict(int)   # verses in the other corpora that contain the token
+    n_target = names.count(target)       # verses in the target corpus
+    n_other = len(names) - n_target      # verses in the other two corpora
+
+    # document frequencies: in how many verses does each token appear?
+    df_target = defaultdict(int)  # ... in the target corpus
+    df_other = defaultdict(int)   # ... in the other corpora
     for tokens, corpus in zip(doc_tokens, names):
-        for t in set(tokens):
+        for token in set(tokens):  # set(): count each verse at most once
             if corpus == target:
-                df_target[t] += 1
+                df_target[token] += 1
             else:
-                df_other[t] += 1
+                df_other[token] += 1
+
+    all_tokens = set(df_target)
+    all_tokens.update(df_other)
 
     rows = []
-    for t in set(df_target) | set(df_other):
-        n11, n10 = df_target[t], df_other[t]
+    for token in all_tokens:
+        n11 = df_target[token]   # target verses containing the token
+        n10 = df_other[token]    # other verses containing the token
         if n11 + n10 < min_docs:
-            continue
-        n01, n00 = n_target - n11, n_other - n10
+            continue             # too rare: ignored
+        n01 = n_target - n11     # target verses without the token
+        n00 = n_other - n10      # other verses without the token
         rows.append({
-            "token": t,
+            "token": token,
             "mi": mutual_information(n11, n10, n01, n00),
             "chi2": chi_squared(n11, n10, n01, n00),
-            "n11": n11, "n10": n10, "n01": n01, "n00": n00,
+            "n11": n11,
+            "n10": n10,
+            "n01": n01,
+            "n00": n00,
             "rate_target": n11 / n_target,  # fraction of target verses with the token
             "rate_other": n10 / n_other,    # fraction of other verses with the token
         })
@@ -292,15 +385,29 @@ def run_lda(doc_tokens, names, num_topics=20, seed=0, passes=30, iterations=400,
     dictionary = Dictionary(doc_tokens)
     dictionary.filter_extremes(no_below=MIN_DOCS, no_above=1.0, keep_n=None)
     bows = [dictionary.doc2bow(tokens) for tokens in doc_tokens]
+
     if batch:
-        updates = dict(update_every=0, chunksize=len(bows))
+        update_every = 0          # update once per pass over the whole corpus
+        chunksize = len(bows)
     else:
-        updates = dict(update_every=1, chunksize=2000)  # gensim's default (online)
-    lda = LdaModel(corpus=bows, id2word=dictionary, num_topics=num_topics,
-                   random_state=seed, passes=passes, iterations=iterations,
-                   alpha="auto", eta="auto", **updates)
-    coherence = CoherenceModel(model=lda, texts=doc_tokens, dictionary=dictionary,
-                               coherence="c_v", processes=1).get_coherence()
+        update_every = 1          # gensim's default: online updates
+        chunksize = 2000          # after every chunk of 2,000 verses
+
+    lda = LdaModel(
+        corpus=bows,
+        id2word=dictionary,
+        num_topics=num_topics,
+        random_state=seed,
+        passes=passes,
+        iterations=iterations,
+        alpha="auto",
+        eta="auto",
+        update_every=update_every,
+        chunksize=chunksize,
+    )
+    coherence_model = CoherenceModel(model=lda, texts=doc_tokens, dictionary=dictionary,
+                                     coherence="c_v", processes=1)
+    coherence = coherence_model.get_coherence()
 
     # theta[d][k]: full topic distribution of verse d (minimum_probability=0 keeps all 20)
     theta = []
@@ -313,18 +420,41 @@ def run_lda(doc_tokens, names, num_topics=20, seed=0, passes=30, iterations=400,
     # average topic probability per corpus = sum over its verses / number of its verses
     averages = {}
     for corpus in sorted(set(names)):
-        rows = [theta[d] for d in range(len(names)) if names[d] == corpus]
-        averages[corpus] = [sum(r[k] for r in rows) / len(rows) for k in range(num_topics)]
+        sums = [0.0] * num_topics
+        n_verses = 0
+        for d in range(len(names)):
+            if names[d] == corpus:
+                n_verses += 1
+                for k in range(num_topics):
+                    sums[k] += theta[d][k]
+        averages[corpus] = []
+        for k in range(num_topics):
+            averages[corpus].append(sums[k] / n_verses)
     return lda, theta, averages, coherence
+
+
+def top_indices(values, n):
+    """Indices of the n largest values, largest first."""
+    indices = list(range(len(values)))
+    indices.sort(key=lambda i: values[i], reverse=True)
+    return indices[:n]
+
+
+def topic_words(lda, k, n):
+    """The n most probable words of topic k, as one space-separated string."""
+    words = []
+    for word, probability in lda.show_topic(k, n):
+        words.append(word)
+    return " ".join(words)
 
 
 def write_lda_summary(f, name, lda, averages, coherence):
     """One row per corpus: its top topic, that topic's average and top words."""
     print(f"  LDA {name} training: c_v coherence = {coherence:.3f}")
-    for corpus, avg in averages.items():
-        k = max(range(len(avg)), key=lambda t: avg[t])
-        words = " ".join(w for w, _ in lda.show_topic(k, 8))
-        f.write(f"{name},{coherence:.3f},{corpus},{k},{avg[k]:.3f},{words}\n")
+    for corpus in averages:
+        k = top_indices(averages[corpus], 1)[0]
+        words = topic_words(lda, k, 8)
+        f.write(f"{name},{coherence:.3f},{corpus},{k},{averages[corpus][k]:.3f},{words}\n")
 
 
 def run_part2():
@@ -332,65 +462,109 @@ def run_part2():
     os.makedirs(OUT_DIR, exist_ok=True)
     stopwords = load_stopwords()
     names, texts = load_corpora()
-    doc_tokens = [preprocess(t, stopwords) for t in texts]
+
+    doc_tokens = []
+    for text in texts:
+        doc_tokens.append(preprocess(text, stopwords))
+
     corpora = sorted(set(names))
-    print("\nPart 2: verses per corpus:", {c: names.count(c) for c in corpora})
+    print("\nPart 2: verses per corpus:")
+    for corpus in corpora:
+        print(f"  {corpus}: {names.count(corpus)}")
 
     # --- MI and chi-squared: one ranked list per corpus per method ---
     for target in corpora:
         rows = token_scores(doc_tokens, names, target)
         for method in ["mi", "chi2"]:
-            ranked = sorted(rows, key=lambda r: (-r[method], r["token"]))
+            # highest score first; ties broken alphabetically (sort by token first, then
+            # by score: Python's sort is stable, so equal scores keep alphabetical order)
+            ranked = sorted(rows, key=lambda row: row["token"])
+            ranked = sorted(ranked, key=lambda row: row[method], reverse=True)
+
             with open(os.path.join(OUT_DIR, f"part2_{method}_{target}.csv"), "w") as f:
                 f.write("token,score\n")
-                for r in ranked:
-                    f.write(f"{r['token']},{r[method]:.6f}\n")
+                for row in ranked:
+                    f.write(f"{row['token']},{row[method]:.6f}\n")
+
             # top 10 with counts and rates, for the report tables
             with open(os.path.join(OUT_DIR, f"part2_{method}_{target}_top10.csv"), "w") as f:
                 f.write("rank,token,score,n11,n10,n01,n00,rate_target,rate_other\n")
-                for i, r in enumerate(ranked[:10], start=1):
-                    f.write(f"{i},{r['token']},{r[method]:.4f},{r['n11']},{r['n10']},{r['n01']},"
-                            f"{r['n00']},{r['rate_target']:.4f},{r['rate_other']:.4f}\n")
-            print(f"  {target} {method:4s}: " + ", ".join(r["token"] for r in ranked[:10]))
+                for rank, row in enumerate(ranked[:10], start=1):
+                    fields = [
+                        str(rank),
+                        row["token"],
+                        f"{row[method]:.4f}",
+                        str(row["n11"]),
+                        str(row["n10"]),
+                        str(row["n01"]),
+                        str(row["n00"]),
+                        f"{row['rate_target']:.4f}",
+                        f"{row['rate_other']:.4f}",
+                    ]
+                    f.write(",".join(fields) + "\n")
+
+            top10 = []
+            for row in ranked[:10]:
+                top10.append(row["token"])
+            print(f"  {target} {method:4s}: " + ", ".join(top10))
 
     # --- LDA with 20 topics on all verses ---
     lda, theta, averages, coherence = run_lda(doc_tokens, names)
 
     # Why batch training: compare with gensim's default online training (all else equal)
-    online_lda, _, online_averages, online_coherence = run_lda(doc_tokens, names, batch=False)
+    online = run_lda(doc_tokens, names, batch=False)
+    online_lda, online_theta, online_averages, online_coherence = online
     with open(os.path.join(OUT_DIR, "part2_lda_online_vs_batch.csv"), "w") as f:
         f.write("training,c_v,corpus,top_topic,average,top_words\n")
         write_lda_summary(f, "online", online_lda, online_averages, online_coherence)
         write_lda_summary(f, "batch", lda, averages, coherence)
 
+    # Average probability of every topic in every corpus
     with open(os.path.join(OUT_DIR, "part2_lda_corpus_topic_averages.csv"), "w") as f:
         f.write("topic," + ",".join(corpora) + ",top_words\n")
         for k in range(lda.num_topics):
-            words = " ".join(w for w, _ in lda.show_topic(k, 10))
-            f.write(f"{k}," + ",".join(f"{averages[c][k]:.4f}" for c in corpora) + f",{words}\n")
+            fields = [str(k)]
+            for corpus in corpora:
+                fields.append(f"{averages[corpus][k]:.4f}")
+            fields.append(topic_words(lda, k, 10))
+            f.write(",".join(fields) + "\n")
 
     with open(os.path.join(OUT_DIR, "part2_lda_topics.txt"), "w") as f:
+        # The 3 topics with the highest average in each corpus, with their top 10 words
         for corpus in corpora:
-            top3 = sorted(range(lda.num_topics), key=lambda k: -averages[corpus][k])[:3]
+            top3 = top_indices(averages[corpus], 3)
             f.write(f"=== {corpus}: top 3 topics {top3} ===\n")
             for k in top3:
                 f.write(f"Topic {k} (average probability {averages[corpus][k]:.4f})\n")
-                for w, p in lda.show_topic(k, 10):
-                    f.write(f"  {w}\t{p:.4f}\n")
+                for word, probability in lda.show_topic(k, 10):
+                    f.write(f"  {word}\t{probability:.4f}\n")
             f.write("\n")
-        # the 5 verses with the highest probability for each topic, to help label topics
+
+        # To help label the topics: for each topic, the 5 verses with the highest
+        # probability overall, then the top 3 verses within each corpus
         f.write("=== Highest-probability verses per topic ===\n")
-        # (overall, then the top 3 within each corpus)
         for k in range(lda.num_topics):
-            f.write(f"Topic {k}: " + " ".join(w for w, _ in lda.show_topic(k, 10)) + "\n")
-            ranked = sorted(range(len(texts)), key=lambda d: -theta[d][k])
-            best = ranked[:5]
+            f.write(f"Topic {k}: {topic_words(lda, k, 10)}\n")
+            probabilities = []
+            for d in range(len(texts)):
+                probabilities.append(theta[d][k])
+            ranked = top_indices(probabilities, len(texts))  # all verses, best first
+
+            chosen = ranked[:5]
             for corpus in corpora:
-                best += [d for d in ranked if names[d] == corpus and d not in best][:3]
-            for d in best:
+                added = 0
+                for d in ranked:
+                    if added == 3:
+                        break
+                    if names[d] == corpus and d not in chosen:
+                        chosen.append(d)
+                        added += 1
+
+            for d in chosen:
                 f.write(f"  [{names[d]} {theta[d][k]:.3f}] {texts[d][:200]}\n")
+
     for corpus in corpora:
-        top = max(range(lda.num_topics), key=lambda k: averages[corpus][k])
+        top = top_indices(averages[corpus], 1)[0]
         print(f"  LDA top topic for {corpus}: {top} ({averages[corpus][top]:.3f})")
 
 
@@ -408,7 +582,6 @@ TEST_FILE = os.path.join(DATA_DIR, "test.tsv")
 SEED = 0
 DEV_FRACTION = 0.2
 CLASSES = ["positive", "negative", "neutral"]   # order used in classification.csv
-SHORT = {"positive": "pos", "negative": "neg", "neutral": "neu"}
 
 
 def load_tsv(path):
@@ -426,21 +599,43 @@ def split_train_dev(rows):
     rows = list(rows)
     random.Random(SEED).shuffle(rows)
     n_dev = int(len(rows) * DEV_FRACTION)
-    return rows[n_dev:], rows[:n_dev]
+    dev = rows[:n_dev]
+    train = rows[n_dev:]
+    return train, dev
+
+
+def safe_divide(a, b):
+    """a / b, or 0 when b is 0 (the spec says 0/0 counts as 0)."""
+    if b == 0:
+        return 0.0
+    return a / b
 
 
 def per_class_scores(gold, pred):
-    """Precision, recall, F1 for each class plus their macro-averages. 0/0 counts as 0."""
+    """Precision, recall, F1 for each class plus their macro-averages. 0/0 counts as 0.
+    Returns {class: (precision, recall, f1), ..., "macro": (precision, recall, f1)}."""
     scores = {}
     for c in CLASSES:
-        tp = sum(1 for g, p in zip(gold, pred) if g == c and p == c)
-        n_pred = sum(1 for p in pred if p == c)
-        n_gold = sum(1 for g in gold if g == c)
-        precision = tp / n_pred if n_pred else 0.0
-        recall = tp / n_gold if n_gold else 0.0
-        f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+        true_positives = 0
+        n_predicted = 0   # sentences predicted as c
+        n_gold = 0        # sentences whose gold label is c
+        for g, p in zip(gold, pred):
+            if p == c:
+                n_predicted += 1
+            if g == c:
+                n_gold += 1
+            if g == c and p == c:
+                true_positives += 1
+        precision = safe_divide(true_positives, n_predicted)
+        recall = safe_divide(true_positives, n_gold)
+        f1 = safe_divide(2 * precision * recall, precision + recall)
         scores[c] = (precision, recall, f1)
-    scores["macro"] = tuple(sum(scores[c][i] for c in CLASSES) / len(CLASSES) for i in range(3))
+
+    # macro-average = unweighted mean over the three classes
+    macro_p = mean([scores[c][0] for c in CLASSES])
+    macro_r = mean([scores[c][1] for c in CLASSES])
+    macro_f = mean([scores[c][2] for c in CLASSES])
+    scores["macro"] = (macro_p, macro_r, macro_f)
     return scores
 
 
@@ -448,8 +643,15 @@ def scores_to_fields(scores):
     """The 12 numbers of one classification.csv row, in the required order."""
     fields = []
     for c in CLASSES + ["macro"]:
-        fields += [fmt(x) for x in scores[c]]
+        precision, recall, f1 = scores[c]
+        fields.append(fmt(precision))
+        fields.append(fmt(recall))
+        fields.append(fmt(f1))
     return fields
+
+
+def macro_f1(gold, pred):
+    return per_class_scores(gold, pred)["macro"][2]
 
 
 # --- Baseline (Lab 8): punctuation stripped, lower-cased, whitespace split, raw word
@@ -459,13 +661,20 @@ PUNCTUATION_RE = re.compile(r"[!\"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~]")
 
 
 def baseline_tokenise(text):
-    return PUNCTUATION_RE.sub("", text).lower().split()
+    text = PUNCTUATION_RE.sub("", text)  # remove punctuation
+    text = text.lower()
+    return text.split()                  # split on whitespace
 
 
 def build_vocab(token_lists):
     """word -> column id, built from the TRAINING split only. Last column = out-of-vocabulary."""
-    vocab = sorted({w for tokens in token_lists for w in tokens})
-    word2id = {w: i for i, w in enumerate(vocab)}
+    vocab = set()
+    for tokens in token_lists:
+        vocab.update(tokens)
+
+    word2id = {}
+    for word in sorted(vocab):
+        word2id[word] = len(word2id)
     word2id["<OOV>"] = len(word2id)
     return word2id
 
@@ -476,8 +685,9 @@ def bow_matrix(token_lists, word2id):
     X = dok_matrix((len(token_lists), len(word2id)))
     oov = word2id["<OOV>"]
     for i, tokens in enumerate(token_lists):
-        for w in tokens:
-            X[i, word2id.get(w, oov)] += 1
+        for word in tokens:
+            column = word2id.get(word, oov)  # unseen words go to the OOV column
+            X[i, column] += 1
     return X.tocsr()
 
 
@@ -486,13 +696,15 @@ class BaselineSVM:
         from sklearn.svm import SVC
         tokens = [baseline_tokenise(t) for t in texts]
         self.word2id = build_vocab(tokens)
+        X = bow_matrix(tokens, self.word2id)
         self.model = SVC(C=1000, random_state=SEED)
-        self.model.fit(bow_matrix(tokens, self.word2id), labels)
+        self.model.fit(X, labels)
         return self
 
     def predict(self, texts):
         tokens = [baseline_tokenise(t) for t in texts]
-        return list(self.model.predict(bow_matrix(tokens, self.word2id)))
+        X = bow_matrix(tokens, self.word2id)
+        return list(self.model.predict(X))
 
 
 # --- Classical improvements (intermediate steps, compared on dev) ---------------------
@@ -502,29 +714,35 @@ class BaselineSVM:
 
 NEGATORS = {"not", "no", "never", "nothing", "nobody", "none", "nor", "cannot", "without"}
 
+# a token is either a word (letters/digits, optionally with an apostrophe part such as
+# "it's") or a single "!" or "?"
+TOKEN_V2_RE = re.compile(r"[a-z0-9]+(?:'[a-z]+)?|[!?]")
+
 
 def tokenise_v2(text):
-    text = text.lower().replace("’", "'")
-    text = re.sub(r"n't\b", " not", text)
-    return re.findall(r"[a-z0-9]+(?:'[a-z]+)?|[!?]", text)
+    text = text.lower()
+    text = text.replace("’", "'")           # curly apostrophe -> straight
+    text = re.sub(r"n't\b", " not", text)   # "didn't" -> "did not"
+    return TOKEN_V2_RE.findall(text)
 
 
 def tokenise_negation(text):
     """tokenise_v2, plus a NOT_ prefix on the (up to) 3 words after a negator,
     so that "not happy" and "happy" become different features."""
-    out, left = [], 0
-    for t in tokenise_v2(text):
-        if t in NEGATORS:
-            out.append(t)
-            left = 3
-        elif t in "!?":
-            out.append(t)
-            left = 0
-        elif left > 0:
-            out.append("NOT_" + t)
-            left -= 1
+    out = []
+    words_left_to_mark = 0
+    for token in tokenise_v2(text):
+        if token in NEGATORS:
+            out.append(token)
+            words_left_to_mark = 3
+        elif token in "!?":
+            out.append(token)
+            words_left_to_mark = 0      # punctuation ends the negation
+        elif words_left_to_mark > 0:
+            out.append("NOT_" + token)
+            words_left_to_mark -= 1
         else:
-            out.append(t)
+            out.append(token)
     return out
 
 
@@ -532,42 +750,56 @@ class SklearnTextClassifier:
     """A vectoriser (vocabulary/IDF fitted on the training split) + a linear classifier."""
 
     def __init__(self, vectorizer, classifier):
-        self.vectorizer, self.classifier = vectorizer, classifier
+        self.vectorizer = vectorizer
+        self.classifier = classifier
 
     def fit(self, texts, labels):
-        self.classifier.fit(self.vectorizer.fit_transform(texts), labels)
+        X = self.vectorizer.fit_transform(texts)   # learns vocabulary/IDF from training texts
+        self.classifier.fit(X, labels)
         return self
 
     def predict(self, texts):
-        return list(self.classifier.predict(self.vectorizer.transform(texts)))
+        X = self.vectorizer.transform(texts)
+        return list(self.classifier.predict(X))
 
 
 def classical_systems():
-    """The classical systems compared on dev (one change at a time, see the report)."""
+    """The classical systems compared on dev (see the report)."""
     from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
     from sklearn.linear_model import LogisticRegression
     from sklearn.svm import LinearSVC
 
     def counts():
+        """Same word counts as the baseline."""
         return CountVectorizer(tokenizer=baseline_tokenise, lowercase=False, token_pattern=None)
 
     def tfidf(tokeniser):
+        """tf-idf of unigrams and bigrams."""
         return TfidfVectorizer(tokenizer=tokeniser, lowercase=False, token_pattern=None,
                                ngram_range=(1, 2), sublinear_tf=True)
 
-    return {
-        "A: BOW counts + LinearSVC C=0.1": lambda: SklearnTextClassifier(
-            counts(), LinearSVC(C=0.1, random_state=SEED)),
-        "B: BOW counts + LogReg C=1": lambda: SklearnTextClassifier(
-            counts(), LogisticRegression(C=1, max_iter=2000)),
-        "C: new tokeniser + tf-idf 1-2 grams + LogReg C=10": lambda: SklearnTextClassifier(
-            tfidf(tokenise_v2), LogisticRegression(C=10, max_iter=2000)),
-        "D: C + balanced class weights": lambda: SklearnTextClassifier(
-            tfidf(tokenise_v2), LogisticRegression(C=10, max_iter=2000, class_weight="balanced")),
-        "E: D + negation marking": lambda: SklearnTextClassifier(
-            tfidf(tokenise_negation),
-            LogisticRegression(C=10, max_iter=2000, class_weight="balanced")),
-    }
+    systems = {}
+    systems["A: BOW counts + LinearSVC C=0.1"] = SklearnTextClassifier(
+        counts(),
+        LinearSVC(C=0.1, random_state=SEED),
+    )
+    systems["B: BOW counts + LogReg C=1"] = SklearnTextClassifier(
+        counts(),
+        LogisticRegression(C=1, max_iter=2000),
+    )
+    systems["C: new tokeniser + tf-idf 1-2 grams + LogReg C=10"] = SklearnTextClassifier(
+        tfidf(tokenise_v2),
+        LogisticRegression(C=10, max_iter=2000),
+    )
+    systems["D: C + balanced class weights"] = SklearnTextClassifier(
+        tfidf(tokenise_v2),
+        LogisticRegression(C=10, max_iter=2000, class_weight="balanced"),
+    )
+    systems["E: D + negation marking"] = SklearnTextClassifier(
+        tfidf(tokenise_negation),
+        LogisticRegression(C=10, max_iter=2000, class_weight="balanced"),
+    )
+    return systems
 
 
 # --- Improved system: fine-tuned RoBERTa ----------------------------------------------
@@ -601,8 +833,11 @@ def set_torch_seeds():
 
 
 def torch_device():
+    """The Apple GPU (MPS) if available, otherwise the CPU."""
     import torch
-    return torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+    if torch.backends.mps.is_available():
+        return torch.device("mps")
+    return torch.device("cpu")
 
 
 def finetune_roberta(train_texts, train_labels, dev_texts=None, dev_labels=None):
@@ -614,40 +849,60 @@ def finetune_roberta(train_texts, train_labels, dev_texts=None, dev_labels=None)
 
     set_torch_seeds()
     device = torch_device()
-    label2id = {label: i for i, label in enumerate(CLASSES)}
+
+    # label <-> number mappings, e.g. "positive" <-> 0
+    label2id = {}
+    id2label = {}
+    for i, label in enumerate(CLASSES):
+        label2id[label] = i
+        id2label[i] = label
+
     tokenizer = AutoTokenizer.from_pretrained(ROBERTA_CHECKPOINT, revision=ROBERTA_REVISION)
     model = AutoModelForSequenceClassification.from_pretrained(
-        ROBERTA_CHECKPOINT, revision=ROBERTA_REVISION, num_labels=len(CLASSES), label2id=label2id,
-        id2label={i: label for label, i in label2id.items()}).to(device)
+        ROBERTA_CHECKPOINT,
+        revision=ROBERTA_REVISION,
+        num_labels=len(CLASSES),
+        label2id=label2id,
+        id2label=id2label,
+    )
+    model.to(device)
 
+    # Turn the training sentences into token ids, padded/truncated to MAX_LENGTH
     encoded = tokenizer(train_texts, padding="max_length", truncation=True,
                         max_length=MAX_LENGTH, return_tensors="pt")
     targets = torch.tensor([label2id[label] for label in train_labels])
     dataset = TensorDataset(encoded["input_ids"], encoded["attention_mask"], targets)
-    loader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=True,
-                        generator=torch.Generator().manual_seed(SEED))
+    shuffle_generator = torch.Generator().manual_seed(SEED)  # fixed batch order
+    loader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=True, generator=shuffle_generator)
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=2e-5, weight_decay=0.01)
     total_steps = EPOCHS * len(loader)
+    warmup_steps = int(0.1 * total_steps)
     scheduler = get_linear_schedule_with_warmup(
-        optimizer, num_warmup_steps=int(0.1 * total_steps), num_training_steps=total_steps)
+        optimizer, num_warmup_steps=warmup_steps, num_training_steps=total_steps)
 
     with open(os.path.join(OUT_DIR, "part3_roberta_epochs.csv"), "w") as f:
         f.write("epoch,dev_macro_f1\n")
+
     for epoch in range(1, EPOCHS + 1):
         model.train()
         for input_ids, attention_mask, labels in loader:
+            input_ids = input_ids.to(device)
+            attention_mask = attention_mask.to(device)
+            labels = labels.to(device)
+
             optimizer.zero_grad()
-            loss = model(input_ids=input_ids.to(device), attention_mask=attention_mask.to(device),
-                         labels=labels.to(device)).loss
-            loss.backward()
+            output = model(input_ids=input_ids, attention_mask=attention_mask, labels=labels)
+            output.loss.backward()
             optimizer.step()
             scheduler.step()
+
         if dev_texts is not None:  # dev scores are only reported, never used for training
-            dev_f1 = per_class_scores(dev_labels, predict_roberta(model, tokenizer, dev_texts))
-            print(f"  RoBERTa epoch {epoch}: dev macro-F1 = {dev_f1['macro'][2]:.3f}")
+            dev_predictions = predict_roberta(model, tokenizer, dev_texts)
+            dev_f1 = macro_f1(dev_labels, dev_predictions)
+            print(f"  RoBERTa epoch {epoch}: dev macro-F1 = {dev_f1:.3f}")
             with open(os.path.join(OUT_DIR, "part3_roberta_epochs.csv"), "a") as f:
-                f.write(f"{epoch},{fmt(dev_f1['macro'][2])}\n")
+                f.write(f"{epoch},{fmt(dev_f1)}\n")
     return model, tokenizer
 
 
@@ -658,10 +913,14 @@ def predict_roberta(model, tokenizer, texts):
     predictions = []
     with torch.no_grad():
         for start in range(0, len(texts), BATCH_SIZE):
-            batch = tokenizer(texts[start:start + BATCH_SIZE], padding=True, truncation=True,
-                              max_length=MAX_LENGTH, return_tensors="pt").to(device)
-            ids = model(**batch).logits.argmax(dim=1).tolist()
-            predictions += [model.config.id2label[i] for i in ids]
+            batch_texts = texts[start:start + BATCH_SIZE]
+            batch = tokenizer(batch_texts, padding=True, truncation=True,
+                              max_length=MAX_LENGTH, return_tensors="pt")
+            batch = batch.to(device)
+            logits = model(**batch).logits          # one score per class
+            best_ids = logits.argmax(dim=1).tolist()  # highest-scoring class per sentence
+            for class_id in best_ids:
+                predictions.append(model.config.id2label[class_id])
     return predictions
 
 
@@ -687,7 +946,11 @@ class RobertaClassifier:
 
 def confusion_matrix(gold, pred):
     """counts[g][p] = number of sentences with gold label g predicted as p."""
-    counts = {g: {p: 0 for p in CLASSES} for g in CLASSES}
+    counts = {}
+    for g in CLASSES:
+        counts[g] = {}
+        for p in CLASSES:
+            counts[g][p] = 0
     for g, p in zip(gold, pred):
         counts[g][p] += 1
     return counts
@@ -698,7 +961,10 @@ def write_confusion(f, name, gold, pred):
     f.write(f"{name} (rows = gold, columns = predicted)\n")
     f.write("gold\\pred," + ",".join(CLASSES) + "\n")
     for g in CLASSES:
-        f.write(g + "," + ",".join(str(counts[g][p]) for p in CLASSES) + "\n")
+        fields = [g]
+        for p in CLASSES:
+            fields.append(str(counts[g][p]))
+        f.write(",".join(fields) + "\n")
     f.write("\n")
 
 
@@ -709,73 +975,94 @@ ERROR_EXAMPLES = ["s901352", "s757037", "s158075"]
 def run_part3():
     os.makedirs(OUT_DIR, exist_ok=True)
     train, dev = split_train_dev(load_tsv(TRAIN_FILE))
-    test = load_tsv(TEST_FILE) if os.path.exists(TEST_FILE) else None
-    splits = {"train": train, "dev": dev, "test": test}
-    texts = {name: [r[1] for r in rows] for name, rows in splits.items() if rows}
-    gold = {name: [r[2] for r in rows] for name, rows in splits.items() if rows}
-    print(f"\nPart 3: {len(train)} train / {len(dev)} dev / "
-          f"{len(test) if test else 'no'} test sentences")
+    splits = {"train": train, "dev": dev}
+    if os.path.exists(TEST_FILE):
+        splits["test"] = load_tsv(TEST_FILE)
+
+    # texts[split] and gold[split]: the sentences and their gold labels
+    texts = {}
+    gold = {}
+    for split, rows in splits.items():
+        texts[split] = [row[1] for row in rows]
+        gold[split] = [row[2] for row in rows]
+
+    if "test" in splits:
+        n_test = len(splits["test"])
+    else:
+        n_test = "no"
+    print(f"\nPart 3: {len(train)} train / {len(dev)} dev / {n_test} test sentences")
 
     # 1) Baseline and improved system, both trained on the training split only.
     baseline = BaselineSVM().fit(texts["train"], gold["train"])
     improved = RobertaClassifier().fit(texts["train"], gold["train"], texts["dev"], gold["dev"])
     systems = {"baseline": baseline, "improved": improved}
-    predictions = {(s, split): systems[s].predict(texts[split])
-                   for s in systems for split in texts}
+
+    # predictions[(system, split)] = list of predicted labels
+    predictions = {}
+    for system_name, system in systems.items():
+        for split in texts:
+            predictions[(system_name, split)] = system.predict(texts[split])
 
     # 2) classification.csv in the required format
     with open("classification.csv", "w", newline="") as f:
         f.write("system,split,p-pos,r-pos,f-pos,p-neg,r-neg,f-neg,p-neu,r-neu,f-neu,"
                 "p-macro,r-macro,f-macro\n")
-        for s in systems:
+        for system_name in systems:
             for split in ["train", "dev", "test"]:
                 if split in texts:
-                    fields = scores_to_fields(per_class_scores(gold[split], predictions[(s, split)]))
+                    scores = per_class_scores(gold[split], predictions[(system_name, split)])
+                    fields = scores_to_fields(scores)
                 else:  # test set not released yet: placeholder zeros (replaced once it is)
-                    print(f"  WARNING: {TEST_FILE} not found, writing zeros for {s},test")
+                    print(f"  WARNING: {TEST_FILE} not found, writing zeros for {system_name},test")
                     fields = ["0"] * 12
-                f.write(f"{s},{split}," + ",".join(fields) + "\n")
-    for s in systems:
+                f.write(f"{system_name},{split}," + ",".join(fields) + "\n")
+
+    for system_name in systems:
         for split in texts:
-            print(f"  {s:8s} {split:5s} macro-F1 = "
-                  f"{per_class_scores(gold[split], predictions[(s, split)])['macro'][2]:.3f}")
+            score = macro_f1(gold[split], predictions[(system_name, split)])
+            print(f"  {system_name:8s} {split:5s} macro-F1 = {score:.3f}")
 
     # 3) Dev comparison of all systems tried (same 1,600 dev sentences for every system)
     with open(os.path.join(OUT_DIR, "part3_dev_comparison.csv"), "w") as f:
         f.write("system,train_macro_f1,dev_macro_f1,dev_f_pos,dev_f_neg,dev_f_neu\n")
 
         def write_row(name, train_pred, dev_pred):
-            tr = per_class_scores(gold["train"], train_pred)
-            dv = per_class_scores(gold["dev"], dev_pred)
-            f.write(f"{name},{fmt(tr['macro'][2])},{fmt(dv['macro'][2])},"
-                    + ",".join(fmt(dv[c][2]) for c in CLASSES) + "\n")
-            print(f"  {name:55s} dev macro-F1 = {dv['macro'][2]:.3f}")
+            train_scores = per_class_scores(gold["train"], train_pred)
+            dev_scores = per_class_scores(gold["dev"], dev_pred)
+            fields = [name, fmt(train_scores["macro"][2]), fmt(dev_scores["macro"][2])]
+            for c in CLASSES:
+                fields.append(fmt(dev_scores[c][2]))  # per-class dev F1
+            f.write(",".join(fields) + "\n")
+            print(f"  {name:55s} dev macro-F1 = {dev_scores['macro'][2]:.3f}")
 
         write_row("Baseline: BOW counts + SVC (RBF) C=1000",
                   predictions[("baseline", "train")], predictions[("baseline", "dev")])
-        for name, make in classical_systems().items():
-            model = make().fit(texts["train"], gold["train"])
+        for name, model in classical_systems().items():
+            model.fit(texts["train"], gold["train"])
             write_row(name, model.predict(texts["train"]), model.predict(texts["dev"]))
         write_row("Improved: fine-tuned roberta-base",
                   predictions[("improved", "train")], predictions[("improved", "dev")])
 
     # 4) Error analysis material: confusion matrices and all baseline dev errors
     with open(os.path.join(OUT_DIR, "part3_confusion.csv"), "w") as f:
-        for s in systems:
+        for system_name in systems:
             for split in texts:
                 if split != "train":
-                    write_confusion(f, f"{s} {split}", gold[split], predictions[(s, split)])
+                    write_confusion(f, f"{system_name} {split}", gold[split],
+                                    predictions[(system_name, split)])
+
+    baseline_dev = predictions[("baseline", "dev")]
+    improved_dev = predictions[("improved", "dev")]
     with open(os.path.join(OUT_DIR, "part3_baseline_dev_errors.tsv"), "w") as f:
         f.write("id\tgold\tbaseline\timproved\ttext\n")
-        for i, row in enumerate(dev):
-            b, imp = predictions[("baseline", "dev")][i], predictions[("improved", "dev")][i]
-            if b != row[2]:
-                f.write(f"{row[0]}\t{row[2]}\t{b}\t{imp}\t{row[1]}\n")
+        for i, (sentence_id, text, label) in enumerate(dev):
+            if baseline_dev[i] != label:
+                f.write(f"{sentence_id}\t{label}\t{baseline_dev[i]}\t{improved_dev[i]}\t{text}\n")
+
     print("  Error examples (id, gold, baseline, improved):")
-    for i, row in enumerate(dev):
-        if row[0] in ERROR_EXAMPLES:
-            print(f"    {row[0]} {row[2]} {predictions[('baseline', 'dev')][i]} "
-                  f"{predictions[('improved', 'dev')][i]}: {row[1]}")
+    for i, (sentence_id, text, label) in enumerate(dev):
+        if sentence_id in ERROR_EXAMPLES:
+            print(f"    {sentence_id} {label} {baseline_dev[i]} {improved_dev[i]}: {text}")
 
 
 # =============================================================================
@@ -783,7 +1070,10 @@ def run_part3():
 # =============================================================================
 
 if __name__ == "__main__":
-    parts = sys.argv[1:] or ["1", "2", "3"]
+    if len(sys.argv) > 1:
+        parts = sys.argv[1:]
+    else:
+        parts = ["1", "2", "3"]
     if "1" in parts:
         run_part1()
     if "2" in parts:
