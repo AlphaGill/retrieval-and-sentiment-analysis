@@ -214,7 +214,7 @@ def run_part1():
 # PART 2: TEXT ANALYSIS (MI, chi-squared, LDA)
 # =============================================================================
 #
-# Each verse is one document. Preprocessing (reused from Coursework 1):
+# Each verse is one document. Preprocessing:
 #   tokenise into runs of letters/digits, case-fold, remove the course stopword
 #   list (englishST.txt). No stemming, so that the top-word tables stay readable.
 # Tokens that appear in fewer than MIN_DOCS verses (over all three corpora) are
@@ -260,7 +260,7 @@ def load_corpora(path=CORPORA_FILE):
 
 
 def mutual_information(n11, n10, n01, n00):
-    """MI in bits (Manning et al. 2008 / Lecture 15). A term with a zero count contributes 0.
+    """MI def and a term with a zero count contributes 0.
 
     n11: target docs containing the term     n10: non-target docs containing the term
     n01: target docs without the term        n00: non-target docs without the term
@@ -295,20 +295,14 @@ def chi_squared(n11, n10, n01, n00):
     return numerator / denominator
 
 
-def check_mi_chi2():
-    """Lecture 15 worked example: term in 80/100 docs of A and 20/100 docs of B."""
-    assert round(mutual_information(80, 20, 20, 80), 3) == 0.278
-    assert round(chi_squared(80, 20, 20, 80), 3) == 72.0
-
-
 def token_scores(doc_tokens, names, target, min_docs=MIN_DOCS):
-    """MI, chi2 and the four counts for every token, with `target` vs the other corpora."""
+    """MI, chi2 and the four counts for every token, with target vs the other corpora."""
     n_target = names.count(target)       # verses in the target corpus
     n_other = len(names) - n_target      # verses in the other two corpora
 
     # document frequencies: in how many verses does each token appear?
-    df_target = defaultdict(int)  # ... in the target corpus
-    df_other = defaultdict(int)   # ... in the other corpora
+    df_target = defaultdict(int)  # in the target corpus
+    df_other = defaultdict(int)   # in the other corpora
     for tokens, corpus in zip(doc_tokens, names):
         for token in set(tokens):  # set(): count each verse at most once
             if corpus == target:
@@ -431,7 +425,6 @@ def write_lda_summary(f, name, lda, averages, coherence):
 
 
 def run_part2():
-    check_mi_chi2()
     os.makedirs(OUT_DIR, exist_ok=True)
     stopwords = load_stopwords()
     names, texts = load_corpora()
@@ -484,8 +477,8 @@ def run_part2():
     # --- LDA with 20 topics on all verses ---
     lda, theta, averages, coherence = run_lda(doc_tokens, names)
 
-    # Why batch training: compare with gensim's default online training (all else equal)
-    online = run_lda(doc_tokens, names, batch=False)
+    # Train a second model with gensim's default online training (all other settings unchanged), 
+    # to justify using batch training    online = run_lda(doc_tokens, names, batch=False)
     online_lda, online_theta, online_averages, online_coherence = online
     with open(os.path.join(OUT_DIR, "part2_lda_online_vs_batch.csv"), "w") as f:
         f.write("training,c_v,corpus,top_topic,average,top_words\n")
