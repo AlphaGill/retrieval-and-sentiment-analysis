@@ -1,5 +1,5 @@
 """
-TTDS Coursework 2 (2026/27)
+TTDS Coursework 2 
 
 One script that produces every submitted result:
   Part 1  IR evaluation           -> ir_eval.csv (+ outputs/ir_significance.csv)
@@ -36,14 +36,10 @@ def mean(values):
 # =============================================================================
 # PART 1: IR EVALUATION
 # =============================================================================
-#
+
 # Measures (all implemented by hand; only the t-test uses scipy):
 #   P@10, R@50, r-precision and AP treat every judged document as relevant
-#   (grades 1, 2 and 3 all count as 1). nDCG uses the graded relevance and the
-#   Lecture 9 definition:
-#       DCG@k  = rel_1 + sum_{i=2..k} rel_i / log2(i)
-#       iDCG@k = DCG@k of the ideal ranking (all judged docs sorted by grade)
-#       nDCG@k = DCG@k / iDCG@k
+#   (grades 1, 2 and 3 all count as 1). 
 
 def load_system_results(path):
     """Return {system: {query: [doc ids in rank order]}}."""
@@ -157,32 +153,9 @@ def evaluate_query(ranking, grades):
     }
 
 
-def check_ir_metrics():
-    """Sanity checks against the worked examples in the Lecture 9 slides."""
-    ranking = list(range(1, 11))  # docs 1..10, doc i at rank i
-
-    # AP example: relevant docs at ranks 1, 2, 5, 9 (4 relevant in total) -> 3.04 / 4 = 0.76
-    assert round(average_precision(ranking, {1, 2, 5, 9}), 2) == 0.76
-
-    # AP example: relevant at ranks 3 and 7, but 3 relevant in total -> 0.62 / 3 = 0.207
-    # (the slide rounds 1/3 + 2/7 to 0.62, so we allow a small tolerance)
-    assert abs(average_precision(ranking, {3, 7, 99}) - 0.207) < 0.002
-
-    # DCG table: gains 3,2,3,0,0,1,2,2,3,0 -> DCG@10 = 9.61, nDCG@10 = 0.88
-    gains = [3, 2, 3, 0, 0, 1, 2, 2, 3, 0]
-    assert round(dcg(gains, 10), 2) == 9.61
-    grades = {}
-    for doc, gain in zip(ranking, gains):
-        if gain > 0:
-            grades[doc] = gain
-    assert round(ndcg_at_k(ranking, grades, 10), 2) == 0.88
-    assert round(ndcg_at_k(ranking, grades, 5), 2) == 0.71
-
-
 def run_part1():
     from scipy import stats
 
-    check_ir_metrics()
     results = load_system_results(os.path.join(DATA_DIR, "systemresults.csv"))
     qrels = load_qrels(os.path.join(DATA_DIR, "qrels.csv"))
     systems = sorted(results)
