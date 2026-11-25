@@ -6,11 +6,28 @@ One script that produces every submitted result:
   Part 2  Text analysis (MI, chi2, LDA)  -> outputs/part2_*.csv / .txt
   Part 3  Sentiment classification       -> classification.csv (+ outputs/part3_*)
 
-Usage:
+Usage (run from the folder that contains pipeline.py; all paths are relative to it):
   python pipeline.py            # run every part
   python pipeline.py 1          # run only Part 1 (also 2, 3, or e.g. "1 3")
 
-Input files are expected in data/ (see DATA_DIR below).
+Directory layout:
+  pipeline.py
+  data/                      input files: create this folder and put the coursework files in it
+    systemresults.csv        Part 1: the ranked results of the 6 IR systems
+    qrels.csv                Part 1: the relevance judgements
+    bible_and_quran.tsv      Part 2: the OT, NT and Quran verses
+    englishST.txt            Part 2: the stopword list
+    train.tsv                Part 3: the labelled sentences (split here into train/dev)
+    test.tsv                 Part 3: the labelled test sentences (required)
+  models/roberta_sentiment/  Part 3: the fine-tuned RoBERTa model. Created on the first run
+                             and re-used afterwards; delete this folder to fine-tune again.
+  outputs/                   created automatically: extra tables and results used in the report
+  ir_eval.csv                written by Part 1 (submission file)
+  classification.csv         written by Part 3 (submission file)
+
+Requirements: Python 3.12 with numpy, scipy, gensim, scikit-learn, torch and transformers.
+On its first run Part 3 downloads roberta-base from HuggingFace and fine-tunes it
+(about 10 minutes on an Apple GPU; much longer on a CPU).
 """
 
 import csv
@@ -729,6 +746,63 @@ class SklearnTextClassifier:
         return list(self.classifier.predict(X))
 
 
+# Feature selection by MI (system F): keep only the MI_TOP_N features with the highest
+# MI on the training split, using our own mutual_information() from Part 2.
+# MI_TOP_N was chosen on dev from 1k, 5k, 10k, 20k and 40k (experiments/p3_mi_selection.py).
+MI_TOP_N = 40000
+
+
+def mi_feature_scores(X, labels):
+    """MI of every feature (column of X), computed on the training split.
+
+    For each class, a feature's 2x2 table counts the training sentences that do / do not
+    contain it, in that class vs. the other two classes (as in Part 2). A feature's score
+    is its highest MI over the three classes.
+    """
+    import numpy as np
+    present = (X > 0).astype(int).tocsc()                       # 1 if the sentence contains the feature
+    sentences_with_feature = np.asarray(present.sum(axis=0)).ravel()
+    n_sentences = len(labels)
+    n_features = X.shape[1]
+
+    scores = [0.0] * n_features
+    for c in CLASSES:
+        in_class = np.array([1 if label == c else 0 for label in labels])
+        n_class = int(in_class.sum())
+        class_sentences_with_feature = present.T @ in_class     # N11 for every feature
+        for j in range(n_features):
+            n11 = int(class_sentences_with_feature[j])
+            n10 = int(sentences_with_feature[j]) - n11
+            n01 = n_class - n11
+            n00 = n_sentences - n_class - n10
+            mi = mutual_information(n11, n10, n01, n00)
+            if mi > scores[j]:
+                scores[j] = mi
+    return scores
+
+
+class MISelectedClassifier:
+    """Like SklearnTextClassifier, but the classifier only sees the n_features features
+    with the highest MI on the training split."""
+
+    def __init__(self, vectorizer, classifier, n_features):
+        self.vectorizer = vectorizer
+        self.classifier = classifier
+        self.n_features = n_features
+
+    def fit(self, texts, labels):
+        X = self.vectorizer.fit_transform(texts)
+        scores = mi_feature_scores(X, labels)
+        ranked = sorted(range(len(scores)), key=lambda j: scores[j], reverse=True)
+        self.keep = sorted(ranked[:self.n_features])   # column ids of the selected features
+        self.classifier.fit(X[:, self.keep], labels)
+        return self
+
+    def predict(self, texts):
+        X = self.vectorizer.transform(texts)
+        return list(self.classifier.predict(X[:, self.keep]))
+
+
 def classical_systems():
     """The classical systems compared on dev"""
     from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
@@ -764,6 +838,11 @@ def classical_systems():
     systems["E: D + negation marking"] = SklearnTextClassifier(
         tfidf(tokenise_negation),
         LogisticRegression(C=10, max_iter=2000, class_weight="balanced"),
+    )
+    systems[f"F: D + only the top {MI_TOP_N // 1000}k features by MI"] = MISelectedClassifier(
+        tfidf(tokenise_v2),
+        LogisticRegression(C=10, max_iter=2000, class_weight="balanced"),
+        n_features=MI_TOP_N,
     )
     return systems
 

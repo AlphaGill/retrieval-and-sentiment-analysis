@@ -18,7 +18,7 @@ reaches only \textbf{0.468} on dev. Negative is the weakest class (F1 0.334, pre
 predicts negative for 124 positive and 173 neutral dev sentences, so its errors run in all directions.
 
 \textbf{Three baseline errors (dev) and hypotheses.}
-\begin{enumerate}
+\begin{enumerate}[beginpenalty=10000]
 \item \emph{``Side note, I am absolutely positive they do not wash their hands after corn starching in
 the back. nice procedure''} (gold neg, predicted pos). The sentence's strongest lexical cues
 (\emph{positive}, \emph{absolutely}, \emph{nice}) are positive. Its negativity comes from sarcasm
@@ -37,7 +37,7 @@ positive and only 35 negative training sentences, while \emph{really} pushes tow
 \end{enumerate}
 
 \textbf{Improvements tried (Table~\ref{tab:dev}).} We compared cumulative configurations, guided by
-these errors and by the baseline's train/dev gap; D and E each add a single change.
+these errors and by the baseline's train/dev gap; D, E and F each add a single change.
 \textbf{A/B}: a regularised linear model on the same BOW (LinearSVC $C=0.1$~\cite{sklsvm}, logistic regression~\cite{skllr})
 reduces overfitting (train F1 0.87--0.92) and raises dev macro-F1 to 0.526--0.534; both fix error 3.
 Beyond that, regularisation alone brings little, so we turned to the features.
@@ -50,17 +50,23 @@ of the 342 negative dev sentences as neutral, D 106): negative F1 rises from 0.3
 \textbf{E}: marking the 3 words after a negator (\texttt{NOT\_happy}), aimed at error 2, fixes that
 error but did not improve macro-F1 (0.553). Possible reasons: bigrams already cover short negations such as ``not
 happy'', a fixed window often gets the scope wrong, and the extra features are sparser.
+\textbf{F}: keeping only the 40k of D's 52{,}539 features with the highest MI on the training split
+(our Part~2 MI code, each class vs.\ the other two; $N$ chosen on dev from 1k--40k) lowers macro-F1 to
+0.547, and smaller $N$ is worse (0.535 at 1k): regularisation already down-weights uninformative
+features, while selection discards rare but useful ones.
 The classical systems all plateau around 0.55. DynaSent~\cite{dynasent} was built partly from sentences written to
 fool models, so sentiment is often implicit, sarcastic or compositional (errors 1--2), which word
 counts cannot represent. We therefore fine-tuned \textbf{\texttt{roberta-base}}, a contextual
-encoder that models word order and has broad prior knowledge of language. The standard RoBERTa
+encoder that models word order and has broad prior knowledge of language. We preferred it to an
+off-the-shelf sentiment classifier, whose training data may include DynaSent (not allowed), and to frozen
+sentence embeddings with a linear classifier, because fine-tuning adapts the whole representation to
+the task; prompting a language model is optional and was not tried. The standard RoBERTa
 classification head is trained together with the whole model on the training split only~\cite{hfguide}: AdamW~\cite{adamw}, lr $2\times10^{-5}$, weight decay
 0.01, 10\% warm-up then linear decay, batch 32, max 128 tokens, \textbf{3 epochs fixed in advance}
 (final epoch kept, about 10 minutes on an Apple M5). Dev macro-F1 after epochs 1--3 was 0.693, 0.713
-and \textbf{0.720} (\texttt{outputs/part3\_roberta\_epochs.csv}). GPU (MPS) training is not
-bit-for-bit deterministic: two earlier runs with identical settings and seed gave 0.721 and 0.731, so
-differences of about 0.01 between such systems should not be over-interpreted. The 0.16 gap to the
-best classical system is far larger than this.
+and \textbf{0.720} (\texttt{outputs/part3\_roberta\_epochs.csv}). MPS training is not bit-for-bit
+deterministic (two earlier identical runs gave 0.721 and 0.731), but the 0.16 gap to the best
+classical system is far larger.
 
 \begin{table}[H]
 \centering\small
