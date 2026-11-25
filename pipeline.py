@@ -941,9 +941,8 @@ ERROR_EXAMPLES = ["s901352", "s757037", "s599608"]
 def run_part3():
     os.makedirs(OUT_DIR, exist_ok=True)
     train, dev = split_train_dev(load_tsv(TRAIN_FILE))
-    splits = {"train": train, "dev": dev}
-    if os.path.exists(TEST_FILE):
-        splits["test"] = load_tsv(TEST_FILE)
+    test = load_tsv(TEST_FILE)
+    splits = {"train": train, "dev": dev, "test": test}
 
     # texts[split] and gold[split]: the sentences and their gold labels
     texts = {}
@@ -952,11 +951,7 @@ def run_part3():
         texts[split] = [row[1] for row in rows]
         gold[split] = [row[2] for row in rows]
 
-    if "test" in splits:
-        n_test = len(splits["test"])
-    else:
-        n_test = "no"
-    print(f"\nPart 3: {len(train)} train / {len(dev)} dev / {n_test} test sentences")
+    print(f"\nPart 3: {len(train)} train / {len(dev)} dev / {len(test)} test sentences")
 
     # 1) Baseline and improved system, both trained on the training split only.
     baseline = BaselineSVM().fit(texts["train"], gold["train"])
@@ -975,12 +970,8 @@ def run_part3():
                 "p-macro,r-macro,f-macro\n")
         for system_name in systems:
             for split in ["train", "dev", "test"]:
-                if split in texts:
-                    scores = per_class_scores(gold[split], predictions[(system_name, split)])
-                    fields = scores_to_fields(scores)
-                else:  # data/test.tsv missing: write zeros so the file still has all 6 rows
-                    print(f"  WARNING: {TEST_FILE} not found, writing zeros for {system_name},test")
-                    fields = ["0"] * 12
+                scores = per_class_scores(gold[split], predictions[(system_name, split)])
+                fields = scores_to_fields(scores)
                 f.write(f"{system_name},{split}," + ",".join(fields) + "\n")
 
     for system_name in systems:
