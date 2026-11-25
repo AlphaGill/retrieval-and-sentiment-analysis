@@ -538,11 +538,10 @@ def run_part2():
 # =============================================================================
 # PART 3: SENTIMENT CLASSIFICATION
 # =============================================================================
-#
+
 # Data: train.tsv (8,000 DynaSent sentences) is shuffled with SEED and split
 # 80% train / 20% dev. Everything (vocabulary, IDF, hyperparameters, the choice
-# of the improved system) is decided on these two splits only. The test set is
-# used once at the very end (if data/test.tsv exists).
+# of the improved system) is decided on these two splits only.
 
 TRAIN_FILE = os.path.join(DATA_DIR, "train.tsv")
 TEST_FILE = os.path.join(DATA_DIR, "test.tsv")
@@ -572,7 +571,7 @@ def split_train_dev(rows):
 
 
 def safe_divide(a, b):
-    """a / b, or 0 when b is 0 (the spec says 0/0 counts as 0)."""
+    """a / b = 0 when b is 0"""
     if b == 0:
         return 0.0
     return a / b
@@ -621,8 +620,8 @@ def macro_f1(gold, pred):
     return per_class_scores(gold, pred)["macro"][2]
 
 
-# --- Baseline (Lab 8): punctuation stripped, lower-cased, whitespace split, raw word
-# counts (BOW) with an OOV column, and an SVM with C=1000 (sklearn SVC, default RBF kernel).
+# Baseline: punctuation stripped, lower-cased, whitespace split, raw word
+# counts (BOW) with an OOV column, and an SVM with C=1000.
 
 PUNCTUATION_RE = re.compile(r"[!\"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~]")
 
