@@ -5,8 +5,11 @@ the choice of final system) uses only these two splits, and every system is scor
 dev sentences. Precision/recall/F1 are our own code (0/0 counts as 0), and the macro scores are
 unweighted means over the three classes. No external data (lexicons or other labelled sets) is used.
 The only pretrained model is \texttt{roberta-base}~\cite{roberta} (HuggingFace revision
-\texttt{e2da8e2}), the plain pretrained checkpoint rather than a sentiment model. It was pretrained
-on books, Wikipedia, news and web text, so overlap with these reviews cannot be ruled out.
+\texttt{e2da8e2}), the plain pretrained checkpoint rather than a sentiment model. It was pretrained (2019) on books,
+Wikipedia, news and web text, so it may have seen some of these sentences (most are public Yelp reviews),
+but not the DynaSent labels or the crowdworker-written sentences, which were created later; pretraining
+(masked-word prediction) uses no labels. Measuring the overlap would need other DynaSent files, which
+we may not use, so the RoBERTa scores carry this caveat.
 
 \textbf{Baseline.} As in Lab~8: punctuation removed, lower-cased, whitespace-tokenised, word-count BOW
 over the training-split vocabulary (unseen words go to one OOV feature), and a linear SVM with $C=1000$
@@ -89,7 +92,7 @@ distribution) were used once, at the end, with both systems unchanged: the basel
 the same training split with the same seed, and the improved system is the saved fine-tuned model.
 The improved system gains \textbf{+0.255 macro-F1 on test} (0.472 $\to$ 0.727), against $+0.252$ on dev.
 Every class improves again: positive $+0.249$ (0.473 $\to$ 0.722), negative $+0.305$
-(0.345 $\to$ 0.650) and neutral $+0.211$ (0.597 $\to$ 0.808). The pattern is the same as on dev.
+(0.345 $\to$ 0.650) and neutral $+0.211$ (0.597 $\to$ 0.808).
 Negative is still the hardest class for both systems (improved recall 0.603: 66 of 317 negative
 test sentences are predicted neutral), and neutral is still the easiest.
 \textbf{Dev vs.\ test.} The results agree closely: the baseline moves from 0.468 to 0.472 and the
@@ -98,6 +101,4 @@ measured for RoBERTa, and within the sampling noise expected from 1{,}500--1{,}6
 is \emph{no} significant difference between dev and test, and nothing suggests we overfitted to the
 dev split. This is expected: dev and test are random samples of the same DynaSent pool with the same
 class balance, and we used dev only for a handful of coarse choices (the system family, $C$ values
-and class weighting), not for extensive tuning. The baseline's train score of 1.000 against 0.47 on
-dev and test confirms that its weakness is overfitting to the training words rather than a mismatch
-between dev and test.
+and class weighting), not for extensive tuning.
