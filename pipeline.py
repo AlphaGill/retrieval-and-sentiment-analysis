@@ -621,7 +621,7 @@ def macro_f1(gold, pred):
 
 
 # Baseline: punctuation stripped, lower-cased, whitespace split, raw word
-# counts (BOW) with an OOV column, and an SVM with C=1000.
+# counts (BOW) with an OOV column, and a linear-kernel SVM with C=1000 (as in Lab 8).
 
 PUNCTUATION_RE = re.compile(r"[!\"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~]")
 
@@ -663,7 +663,7 @@ class BaselineSVM:
         tokens = [baseline_tokenise(t) for t in texts]
         self.word2id = build_vocab(tokens)
         X = bow_matrix(tokens, self.word2id)
-        self.model = SVC(C=1000, random_state=SEED)
+        self.model = SVC(C=1000, kernel="linear", random_state=SEED)
         self.model.fit(X, labels)
         return self
 
@@ -935,7 +935,7 @@ def write_confusion(f, name, gold, pred):
 
 
 # The three baseline dev errors discussed in the report.
-ERROR_EXAMPLES = ["s901352", "s757037", "s158075"]
+ERROR_EXAMPLES = ["s901352", "s757037", "s599608"]
 
 
 def run_part3():
@@ -1001,7 +1001,7 @@ def run_part3():
             f.write(",".join(fields) + "\n")
             print(f"  {name:55s} dev macro-F1 = {dev_scores['macro'][2]:.3f}")
 
-        write_row("Baseline: BOW counts + SVC (RBF) C=1000",
+        write_row("Baseline: BOW counts + linear SVM C=1000",
                   predictions[("baseline", "train")], predictions[("baseline", "dev")])
         for name, model in classical_systems().items():
             model.fit(texts["train"], gold["train"])

@@ -14,9 +14,9 @@ the best and second-best system per measure.
 \textbf{(2) Text analysis}: MI and $\chi^2$ from verse-level contingency tables for the OT, NT and Quran
 (each against the other two), and one 20-topic LDA model over all verses with per-corpus average topic
 distributions.
-\textbf{(3) Classification}: the Lab~8 BOW + SVM ($C=1000$) baseline, a sequence of classical
+\textbf{(3) Classification}: the Lab~8 BOW + linear SVM ($C=1000$) baseline, a sequence of classical
 configurations compared on the dev split, and a fine-tuned \texttt{roberta-base} as the final
-improved system (\texttt{classification.csv}): macro-F1 0.529 $\to$ 0.720 on dev and 0.523 $\to$ 0.727 on test.
+improved system (\texttt{classification.csv}): macro-F1 0.468 $\to$ 0.720 on dev and 0.472 $\to$ 0.727 on test.
 
 \textbf{What we learned.} (i) A bigger mean difference is not the same as a significant one: the
 0.10 AP gap in Part~1 is not significant because most of it comes from one query.
@@ -26,14 +26,12 @@ the top of a ranking can be dominated by words the target corpus lacks. Many app
 (iii) LDA output depends heavily on the optimiser. With gensim's default online updates, all three
 corpora had the same generic top topic; batch training gave distinct, corpus-specific topics. Topic labels must be checked by reading
 documents.
-(iv) On DynaSent, which was partly written by crowdworkers to fool models, bag-of-words models plateau
-at about 0.55 macro-F1 in all the configurations we tested. A pretrained encoder that models word order and context
+(iv) On DynaSent, which was partly written by crowdworkers to fool models, regularised bag-of-words models
+plateau at 0.53--0.56 macro-F1 in all the configurations we tested. A pretrained encoder that models word order and context
 brings a much larger gain.
 
 \textbf{Challenges.} Choosing LDA settings that give interpretable topics (we compared c\_v coherence and
 read the topics and verses for several configurations; the online-vs-batch comparison is in \texttt{code.py}). Keeping every decision for Part~3 on the train/dev split
 only: hyperparameters and the number of fine-tuning epochs were fixed before looking at the test set.
 And keeping the code simple enough to read while still including all the experiments reported.
-\textbf{Missing parts}: none. Lab~8 had not been published when the baseline was written, so the
-baseline follows the standard TTDS lab pipeline (punctuation removal, lower-casing, whitespace
-tokenisation, count BOW with an OOV feature, \texttt{SVC(C=1000)}).
+\textbf{Missing parts}: none.
