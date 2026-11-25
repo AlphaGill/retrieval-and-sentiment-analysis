@@ -1,41 +1,46 @@
-All six measures are implemented from scratch in \texttt{code.py}. For P@10, R@50, r-precision
-and AP every judged document counts as relevant (grades 1--3 all count as 1); AP divides by the
-\emph{total} number of relevant documents, so relevant documents that are never retrieved contribute 0.
-nDCG uses the graded relevance:
-\[
-\mathrm{DCG}@k = rel_1 + \sum_{i=2}^{k} \frac{rel_i}{\log_2 i}, \qquad
+I implemented all six measures from scratch. For P@10, R@50, r-precision and AP every judged
+document counts as relevant (grades 1--3 all count as 1). AP divides by the \emph{total} number of
+relevant documents, so relevant documents that are never retrieved contribute 0. nDCG uses the graded
+relevance:
+\begin{gather*}
+\mathrm{DCG}@k = rel_1 + \sum_{i=2}^{k} \frac{rel_i}{\log_2 i}, \\
 \mathrm{nDCG}@k = \frac{\mathrm{DCG}@k}{\mathrm{iDCG}@k},
-\]
+\end{gather*}
 where $rel_i$ is the grade of the document at rank $i$ (0 if it is not judged relevant) and
-$\mathrm{iDCG}@k$ is the DCG@$k$ of the ideal ranking: all judged documents of the query, sorted by
-grade. To compare the best and second-best system on each measure we use a
-\textbf{paired} two-tailed $t$-test over the 10 per-query scores (\texttt{scipy.stats.ttest\_rel}~\cite{scipy},
-$\alpha=0.05$): paired, because both systems answer the same queries, so per-query difficulty cancels out.
+$\mathrm{iDCG}@k$ is the DCG@$k$ of the ideal ranking, i.e.\ all judged documents of the query sorted by
+grade.
 
-\begin{table}[H]
-\centering\small
+To decide whether the best system on each measure is genuinely better than the second best, I used a
+\textbf{paired} two-tailed $t$-test over the 10 per-query scores (\texttt{scipy.stats.ttest\_rel},
+$\alpha=0.05$). Pairing is appropriate because both systems answer the same queries, so differences in
+query difficulty cancel out. Table~\ref{tab:ir} summarises the outcome.
+
+\begin{table}[!htb]
+\centering
+\scriptsize\setlength{\tabcolsep}{2.5pt}
 \input{tables/ir}
-\caption{Best and second-best system (by mean over the 10 queries) for each measure, with the paired $t$-test.}
+\caption{Best and second-best system (by mean over the 10 queries) for each measure, with the
+paired $t$-test.}
 \label{tab:ir}
 \end{table}
 
-\textbf{System 3 is the best system on five of the six measures}; System 2 has the best P@10.
-\begin{itemize}
-\item \textbf{P@10}: S2 (0.510) and S3 (0.500) differ on only 4 of the 10 queries, by one or two
-documents each way, so the difference is not statistically distinguishable from zero ($p=0.726$). \textbf{Not significant.}
-\item \textbf{R@50}: S3 beats S2 on 7 queries and loses on only 1, by large margins (up to $+0.33$),
-so the mean gap of 0.15 is consistent across queries ($p=0.010$). \textbf{Significant.}
-\item \textbf{r-precision}: S3 is better on 5 queries, worse on 1 and tied on 4; the gap of 0.076 is
-not consistent enough with only 10 queries ($p=0.068$). \textbf{Not significant.}
-\item \textbf{AP}: S3 (0.536) is 0.10 ahead of S1 (0.432), a substantial gap, yet
-$p=0.180$. Most of the gap comes from a single query (q5: S1 scores 0, S3 0.71); on the other nine
-queries the differences are small and S1 wins two of them. The high variance of the differences
-(s.d.\ 0.23) makes the mean gap unreliable. \textbf{Not significant.}
-\item \textbf{nDCG@10 / nDCG@20}: S3 beats S2 on 6/10 and 9/10 queries with small but consistent
-gains (s.d.\ of differences only 0.06), giving $p=0.020$ and $p=0.003$. \textbf{Significant.}
-\end{itemize}
-So S3 is significantly better than the runner-up at retrieving more relevant documents in the top 50 and
-at ranking highly relevant ones early, but not in early precision or AP. A larger mean difference does
-not imply significance: what matters is how consistent the per-query differences are. With only 10
-queries (the lecture recommends at least 25) the test has low power, so ``not significant'' means the
-data cannot separate the systems, not that they are equally good.
+\textbf{System 3 is the best system on five of the six measures}, and System 2 has the best P@10. The
+significance tests, however, split the measures into two groups. On R@50 and nDCG, S3's advantage is
+consistent across queries. It beats S2 on R@50 in 7 queries and loses on only 1, by margins of up to
+$+0.33$, so the mean gap of 0.15 is significant ($p=0.010$). On nDCG@10 and nDCG@20 its gains are small
+but steady: it is better on 6/10 and 9/10 queries and the differences have a standard deviation of only
+0.06, giving $p=0.020$ and $p=0.003$.
+
+The other three measures do not reach significance, each for a different reason. On P@10, S2 (0.510)
+and S3 (0.500) differ on only 4 queries, by one or two documents each way ($p=0.726$). On r-precision,
+S3 is better on 5 queries, worse on 1 and tied on 4, and a gap of 0.076 is not consistent enough over
+10 queries ($p=0.068$). AP is the most instructive case. S3 (0.536) leads S1 (0.432) by a substantial
+0.10, yet $p=0.180$, because most of the gap comes from a single query (q5: S1 scores 0, S3 0.71). On
+the other nine queries the differences are small and S1 wins two of them, so the differences vary
+widely (s.d.\ 0.23) and the mean gap is unreliable.
+
+S3 is therefore significantly better than the runner-up at retrieving relevant documents within the
+top 50 and at ranking highly relevant documents early, but not in early precision or AP. Significance
+depends on how consistent the per-query differences are, not on the size of the mean difference. With
+only 10 queries (at least 25 are usually recommended) the test also has low power, so ``not
+significant'' means that the data cannot separate the systems, not that they are equally good.

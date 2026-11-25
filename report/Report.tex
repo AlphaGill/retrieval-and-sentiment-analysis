@@ -1,8 +1,7 @@
-\documentclass[10pt,a4paper]{article}
-\usepackage[margin=1.8cm]{geometry}
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[margin=1.6cm]{geometry}
 \usepackage{booktabs}
 \usepackage{caption}
-\usepackage{float}
 \usepackage{enumitem}
 \usepackage{titlesec}
 \usepackage{microtype}
@@ -11,71 +10,39 @@
 
 \setlist{nosep, leftmargin=*}
 \titlespacing*{\section}{0pt}{8pt}{3pt}
-\titlespacing*{\subsection}{0pt}{6pt}{2pt}
 \captionsetup{font=small, skip=3pt}
 \setlength{\parskip}{3pt}
 \setlength{\parindent}{0pt}
 \setlength{\tabcolsep}{4pt}
-\setlength{\intextsep}{6pt plus 2pt minus 2pt}  % space around the [H] tables
+\setlength{\columnsep}{0.6cm}
 
-\title{\vspace{-1.2cm}TTDS Coursework 2 Report\vspace{-0.4cm}}
+% Float placement: allow tables to fill more of a page or column.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
+\renewcommand{\dblfloatpagefraction}{0.8}
+
+\title{\vspace{-1.2cm}Retrieval Evaluation, Corpus Comparison and Sentiment Classification\vspace{-0.4cm}}
 \date{}
 
 \begin{document}
 \maketitle
-\vspace{-1.0cm}
+\vspace{-1.1cm}
 
-% =============================================================================
 \section{Overview}
-% =============================================================================
 \input{sections/overview}
 
-% =============================================================================
 \section{IR Evaluation}
-% =============================================================================
 \input{sections/ir}
 
-% =============================================================================
-\section{Token Analysis}
-% =============================================================================
+\section{Token Analysis}\label{sec:tokens}
 \input{sections/tokens}
 
-% =============================================================================
 \section{Topic Analysis}
-% =============================================================================
 \input{sections/topics}
 
-% =============================================================================
-\section{Classification}
-% =============================================================================
+\section{Classification}\label{sec:classification}
 \input{sections/classification}
-
-% =============================================================================
-% Compact run-in reference list (numbered [1], [2], ... in the order below).
-\makeatletter
-\renewenvironment{thebibliography}[1]{\par\vspace{3pt}\noindent\textbf{References.}\ \scriptsize
-  \setcounter{enumiv}{0}}{\par}
-\renewcommand{\bibitem}[1]{\refstepcounter{enumiv}\hypertarget{cite.#1}{}%
-  \if@filesw\immediate\write\@auxout{\string\bibcite{#1}{\the\value{enumiv}}}\fi
-  \textbf{[\arabic{enumiv}]}~\ignorespaces}
-\makeatother
-\begingroup
-\begin{thebibliography}{99}
-\bibitem{sklearn} F. Pedregosa et al. Scikit-learn: Machine learning in Python. \emph{JMLR} 12:2825--2830, 2011 (v1.9.1).
-\bibitem{sklsvm} scikit-learn docs: SVMs. \url{https://scikit-learn.org/stable/modules/svm.html}
-\bibitem{skllr} scikit-learn docs: \texttt{LogisticRegression}. \url{https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html}
-\bibitem{sklfe} scikit-learn docs: tf-idf term weighting. \url{https://scikit-learn.org/stable/modules/feature_extraction.html}
-\bibitem{gensim} R. \v{R}eh\r{u}\v{r}ek, P. Sojka. Software framework for topic modelling with large corpora. LREC 2010 Workshop (v4.4.0). Docs: \url{https://radimrehurek.com/gensim/models/ldamodel.html}, \url{https://radimrehurek.com/gensim/models/coherencemodel.html}
-\bibitem{hoffman} M. Hoffman, D. Blei, F. Bach. Online learning for latent Dirichlet allocation. NIPS 2010.
-\bibitem{roder} M. R\"oder, A. Both, A. Hinneburg. Exploring the space of topic coherence measures. WSDM 2015.
-\bibitem{scipy} P. Virtanen et al. SciPy 1.0: Fundamental algorithms for scientific computing in Python. \emph{Nature Methods} 17:261--272, 2020 (v1.18.1). \url{https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_rel.html}
-\bibitem{pytorch} A. Paszke et al. PyTorch: An imperative style, high-performance deep learning library. NeurIPS 2019.
-\bibitem{hf} T. Wolf et al. Transformers: State-of-the-art natural language processing. EMNLP 2020 (Demos).
-\bibitem{hfguide} HuggingFace docs: Text classification. \url{https://huggingface.co/docs/transformers/tasks/sequence_classification}
-\bibitem{roberta} Y. Liu et al. RoBERTa: A robustly optimized BERT pretraining approach. arXiv:1907.11692, 2019.
-\bibitem{adamw} I. Loshchilov, F. Hutter. Decoupled weight decay regularization. ICLR 2019.
-\bibitem{dynasent} C. Potts, Z. Wu, A. Geiger, D. Kiela. DynaSent: A dynamic benchmark for sentiment analysis. ACL-IJCNLP 2021.
-\end{thebibliography}
-\endgroup
 
 \end{document}

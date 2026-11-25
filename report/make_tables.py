@@ -40,7 +40,7 @@ write("ir_means.tex", "\n".join(lines) + "\n")
 for corpus in CORPORA:
     mi = list(csv.DictReader(open(os.path.join(OUT, f"part2_mi_{corpus}_top10.csv"))))
     chi = list(csv.DictReader(open(os.path.join(OUT, f"part2_chi2_{corpus}_top10.csv"))))
-    lines = [r"\begin{tabular}{rlrrr@{\hskip 10pt}lrrr}", r"\toprule",
+    lines = [r"\begin{tabular}{rlrrr@{\hskip 5pt}lrrr}", r"\toprule",
              r" & \multicolumn{4}{c}{MI} & \multicolumn{4}{c}{$\chi^2$} \\",
              r"\# & token & score & tgt\% & oth\% & token & score & tgt\% & oth\% \\", r"\midrule"]
     for a, b in zip(mi, chi):
@@ -60,7 +60,7 @@ for r in rows:
     vals = [float(r[c]) for c in CORPORA]
     cells = [(r"\textbf{%.3f}" % v) if v == max(vals) and v > 1.5 * sorted(vals)[1] else "%.3f" % v
              for v in vals]
-    words = " ".join(r["top_words"].split()[:7])
+    words = " ".join(r["top_words"].split()[:5])
     lines.append(f"{r['topic']} & " + " & ".join(cells) + f" & {words} \\\\")
 lines += [r"\bottomrule", r"\end{tabular}"]
 write("topic_averages.tex", "\n".join(lines) + "\n")
