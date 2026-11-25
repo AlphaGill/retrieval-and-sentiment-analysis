@@ -640,8 +640,6 @@ def macro_f1(gold, pred):
 # Baseline: punctuation stripped, lower-cased, whitespace split, raw word
 # counts (BOW) with an OOV column, and a linear-kernel SVM with C=1000 (as in Lab 8).
 
-# Inside [...] the "\]" of string.punctuation escapes the "]", so a backslash
-# itself is not removed.
 PUNCTUATION_RE = re.compile(f"[{string.punctuation}]")
 
 
