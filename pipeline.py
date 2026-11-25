@@ -27,7 +27,6 @@ Directory layout:
 
 Requirements: Python 3.12 with numpy, scipy, gensim, scikit-learn, torch and transformers.
 On its first run Part 3 downloads roberta-base from HuggingFace and fine-tunes it
-(about 10 minutes on an Apple GPU; much longer on a CPU).
 """
 
 import csv
@@ -748,7 +747,7 @@ class SklearnTextClassifier:
 
 # Feature selection by MI (system F): keep only the MI_TOP_N features with the highest
 # MI on the training split, using our own mutual_information() from Part 2.
-# MI_TOP_N was chosen on dev from 1k, 5k, 10k, 20k and 40k (experiments/p3_mi_selection.py).
+# MI_TOP_N was chosen on dev from 1k, 5k, 10k, 20k and 40k.
 MI_TOP_N = 40000
 
 
