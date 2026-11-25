@@ -39,7 +39,7 @@ positive and only 35 negative training sentences, while \emph{really} pushes tow
 \textbf{Improvements tried (Table~\ref{tab:dev}).} We compared cumulative configurations, guided by
 these errors and by the baseline's train/dev gap; D, E and F each add a single change.
 \textbf{A/B}: a regularised linear model on the same BOW (LinearSVC $C=0.1$~\cite{sklsvm}, logistic regression~\cite{skllr})
-reduces overfitting (train F1 0.87--0.92) and raises dev macro-F1 to 0.526--0.534; both fix error 3.
+reduces overfitting (train F1 0.87--0.92) and raises dev macro-F1 to 0.525--0.534; both fix error 3.
 Beyond that, regularisation alone brings little, so we turned to the features.
 \textbf{C}: a new tokeniser that keeps ``!'' and ``?'' as tokens and splits ``n't'' into ``not'', plus
 tf-idf on unigrams \emph{and bigrams} (so ``not happy'' and ``is poor'' become features; scikit-learn's
@@ -98,7 +98,7 @@ distribution) were used once, at the end, with both systems unchanged: the basel
 the same training split with the same seed, and the improved system is the saved fine-tuned model.
 The improved system gains \textbf{+0.255 macro-F1 on test} (0.472 $\to$ 0.727), against $+0.252$ on dev.
 Every class improves again: positive $+0.249$ (0.473 $\to$ 0.722), negative $+0.305$
-(0.345 $\to$ 0.650) and neutral $+0.211$ (0.597 $\to$ 0.808).
+(0.345 $\to$ 0.650) and neutral $+0.210$ (0.598 $\to$ 0.808).
 Negative is still the hardest class for both systems (improved recall 0.603: 66 of 317 negative
 test sentences are predicted neutral), and neutral is still the easiest.
 \textbf{Dev vs.\ test.} The results agree closely: the baseline moves from 0.468 to 0.472 and the

@@ -8,7 +8,7 @@ baseline test (rows = gold, columns = predicted)
 gold\pred,positive,negative,neutral
 positive,202,113,131
 negative,61,124,132
-neutral,146,165,426
+neutral,146,164,427
 
 improved dev (rows = gold, columns = predicted)
 gold\pred,positive,negative,neutral
