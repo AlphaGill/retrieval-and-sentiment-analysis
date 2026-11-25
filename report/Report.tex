@@ -49,4 +49,32 @@
 % =============================================================================
 \input{sections/classification}
 
+% =============================================================================
+% Compact run-in reference list (numbered [1], [2], ... in the order below).
+\makeatletter
+\renewenvironment{thebibliography}[1]{\par\vspace{3pt}\noindent\textbf{References.}\ \scriptsize
+  \setcounter{enumiv}{0}}{\par}
+\renewcommand{\bibitem}[1]{\refstepcounter{enumiv}\hypertarget{cite.#1}{}%
+  \if@filesw\immediate\write\@auxout{\string\bibcite{#1}{\the\value{enumiv}}}\fi
+  \textbf{[\arabic{enumiv}]}~\ignorespaces}
+\makeatother
+\begingroup
+\begin{thebibliography}{99}
+\bibitem{sklearn} F. Pedregosa et al. Scikit-learn: Machine learning in Python. \emph{JMLR} 12:2825--2830, 2011 (v1.9.1).
+\bibitem{sklsvm} scikit-learn docs: SVMs (\texttt{SVC}, \texttt{LinearSVC}, $C$). \url{https://scikit-learn.org/stable/modules/svm.html}
+\bibitem{skllr} scikit-learn docs: \texttt{LogisticRegression}. \url{https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html}
+\bibitem{sklfe} scikit-learn docs: tf-idf term weighting. \url{https://scikit-learn.org/stable/modules/feature_extraction.html}
+\bibitem{gensim} R. \v{R}eh\r{u}\v{r}ek, P. Sojka. Software framework for topic modelling with large corpora. LREC 2010 Workshop on New Challenges for NLP Frameworks (v4.4.0). Docs: \url{https://radimrehurek.com/gensim/models/ldamodel.html}, \url{https://radimrehurek.com/gensim/models/coherencemodel.html}
+\bibitem{hoffman} M. Hoffman, D. Blei, F. Bach. Online learning for latent Dirichlet allocation. NIPS 2010.
+\bibitem{roder} M. R\"oder, A. Both, A. Hinneburg. Exploring the space of topic coherence measures. WSDM 2015.
+\bibitem{scipy} P. Virtanen et al. SciPy 1.0: Fundamental algorithms for scientific computing in Python. \emph{Nature Methods} 17:261--272, 2020 (v1.18.1). \url{https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_rel.html}
+\bibitem{pytorch} A. Paszke et al. PyTorch: An imperative style, high-performance deep learning library. NeurIPS 2019.
+\bibitem{hf} T. Wolf et al. Transformers: State-of-the-art natural language processing. EMNLP 2020 (System Demonstrations).
+\bibitem{hfguide} HuggingFace docs: Text classification. \url{https://huggingface.co/docs/transformers/tasks/sequence_classification}
+\bibitem{roberta} Y. Liu et al. RoBERTa: A robustly optimized BERT pretraining approach. arXiv:1907.11692, 2019.
+\bibitem{adamw} I. Loshchilov, F. Hutter. Decoupled weight decay regularization. ICLR 2019.
+\bibitem{dynasent} C. Potts, Z. Wu, A. Geiger, D. Kiela. DynaSent: A dynamic benchmark for sentiment analysis. ACL-IJCNLP 2021.
+\end{thebibliography}
+\endgroup
+
 \end{document}

@@ -1,8 +1,8 @@
 All results come from a single, commented Python script, \texttt{code.py}
 (\texttt{python code.py [1|2|3]} runs one part; inputs are read from \texttt{data/}). It is written as
 plain functions so that each formula is easy to check. Libraries are used only where the spec allows:
-\texttt{scipy} for the $t$-test (and sparse matrices), \texttt{gensim} for LDA, and
-\texttt{scikit-learn}, \texttt{PyTorch} and HuggingFace \texttt{transformers} for the classifiers.
+\texttt{scipy}~\cite{scipy} for the $t$-test (and sparse matrices), \texttt{gensim}~\cite{gensim} for LDA, and
+\texttt{scikit-learn}~\cite{sklearn}, \texttt{PyTorch}~\cite{pytorch} and HuggingFace \texttt{transformers}~\cite{hf} for the classifiers.
 All IR measures, MI, $\chi^2$, the baseline's BOW features and the classification metrics are our own
 code (the improved classical systems use scikit-learn's vectorisers).
 Random seeds are fixed everywhere (data split, LDA, SVM and RoBERTa fine-tuning).
@@ -26,7 +26,7 @@ the top of a ranking can be dominated by words the target corpus lacks. Many app
 (iii) LDA output depends heavily on the optimiser. With gensim's default online updates, all three
 corpora had the same generic top topic; batch training gave distinct, corpus-specific topics. Topic labels must be checked by reading
 documents.
-(iv) On DynaSent, which was partly written by crowdworkers to fool models, regularised bag-of-words models
+(iv) On DynaSent~\cite{dynasent}, which was partly written by crowdworkers to fool models, regularised bag-of-words models
 plateau at 0.53--0.56 macro-F1 in all the configurations we tested. A pretrained encoder that models word order and context
 brings a much larger gain.
 

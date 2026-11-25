@@ -1,9 +1,9 @@
-\textbf{Setup.} One gensim \texttt{LdaModel} on all 33{,}494 verses (same tokens as above, vocabulary
+\textbf{Setup.} One gensim \texttt{LdaModel}~\cite{gensim} on all 33{,}494 verses (same tokens as above, vocabulary
 restricted to tokens in $\ge 10$ verses), $k=20$, \texttt{random\_state=0}, \texttt{passes=30},
 \texttt{iterations=400}, $\alpha$ and $\eta$ learned (\texttt{"auto"}), and \textbf{batch} training
-(\texttt{update\_every=0}, one chunk). With gensim's default online training (otherwise identical) all
+(\texttt{update\_every=0}, one chunk). With gensim's default online training~\cite{hoffman} (otherwise identical) all
 three corpora had the \emph{same} top topic, a generic one (\emph{lord, people, israel, land, moses};
-averages 0.13--0.15), and the topics were less coherent (c\_v 0.378). Batch training gave distinct,
+averages 0.13--0.15), and the topics were less coherent (c\_v coherence~\cite{roder,gensim}: 0.378). Batch training gave distinct,
 corpus-specific top topics and higher coherence (c\_v 0.388).
 Each verse's full distribution (\texttt{minimum\_probability=0}) is averaged over the verses of each
 corpus. The three corpora have \emph{different} top topics (T9, T2, T7), so no tie-break was needed.

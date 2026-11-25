@@ -9,7 +9,7 @@ nDCG uses the graded relevance:
 where $rel_i$ is the grade of the document at rank $i$ (0 if it is not judged relevant) and
 $\mathrm{iDCG}@k$ is the DCG@$k$ of the ideal ranking: all judged documents of the query, sorted by
 grade. To compare the best and second-best system on each measure we use a
-\textbf{paired} two-tailed $t$-test over the 10 per-query scores (\texttt{scipy.stats.ttest\_rel},
+\textbf{paired} two-tailed $t$-test over the 10 per-query scores (\texttt{scipy.stats.ttest\_rel}~\cite{scipy},
 $\alpha=0.05$): paired, because both systems answer the same queries, so per-query difficulty cancels out.
 
 \begin{table}[H]
