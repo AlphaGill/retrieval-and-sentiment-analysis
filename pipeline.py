@@ -978,7 +978,7 @@ def run_part3():
                 if split in texts:
                     scores = per_class_scores(gold[split], predictions[(system_name, split)])
                     fields = scores_to_fields(scores)
-                else:  # test set not released yet: placeholder zeros (replaced once it is)
+                else:  # data/test.tsv missing: write zeros so the file still has all 6 rows
                     print(f"  WARNING: {TEST_FILE} not found, writing zeros for {system_name},test")
                     fields = ["0"] * 12
                 f.write(f"{system_name},{split}," + ",".join(fields) + "\n")
