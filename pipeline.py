@@ -229,7 +229,7 @@ def run_part1():
 # =============================================================================
 # PART 2: TEXT ANALYSIS (MI, chi-squared, LDA)
 # =============================================================================
-#
+
 # Each verse is one document. Preprocessing:
 #   tokenise into runs of letters/digits, case-fold, remove the course stopword
 #   list (englishST.txt). No stemming, so that the top-word tables stay readable.
