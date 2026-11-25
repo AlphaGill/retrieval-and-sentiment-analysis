@@ -674,7 +674,7 @@ class BaselineSVM:
 
 
 # --- Classical improvements (intermediate steps, compared on dev) ---------------------
-#
+
 # tokenise_v2: lower-case, "n't" -> " not", keep "!" and "?" as tokens (the baseline
 # deletes them, but "!!" carries sentiment), keep words with apostrophes together.
 
@@ -730,7 +730,7 @@ class SklearnTextClassifier:
 
 
 def classical_systems():
-    """The classical systems compared on dev (see the report)."""
+    """The classical systems compared on dev"""
     from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
     from sklearn.linear_model import LogisticRegression
     from sklearn.svm import LinearSVC
@@ -769,7 +769,7 @@ def classical_systems():
 
 
 # --- Improved system: fine-tuned RoBERTa ----------------------------------------------
-#
+
 # Pretrained model: "roberta-base" (Liu et al., 2019) from HuggingFace, i.e. the plain
 # pretrained checkpoint, NOT a model already fine-tuned for sentiment. A classification
 # head is added and the whole model is fine-tuned on the TRAINING split only:
