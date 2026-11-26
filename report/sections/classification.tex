@@ -1,7 +1,6 @@
 The last part of the work is a classifier that labels each DynaSent sentence as positive, negative or neutral. I shuffled the 8{,}000 labelled sentences with a
 fixed seed (0) and split them into a \emph{training split} of 6{,}400 sentences and a development split
-(\emph{dev split}) of 1{,}600. The labels are unbalanced: 49.2\% neutral, 29.7\% positive and 21.1\%
-negative. Everything learned or chosen (vocabularies, IDF weights, MI scores, hyperparameters, the
+(\emph{dev split}) of 1{,}600. The labels are unbalanced: about half the sentences are neutral, and negative is the rarest class. Everything learned or chosen (vocabularies, IDF weights, MI scores, hyperparameters, the
 number of epochs and the final system) comes from these two splits, and I compared all systems on the
 same 1{,}600 dev sentences. I used the \emph{test set} once, at the end. I used no sentiment lexicon and no other labelled dataset; the only external
 resource is the pretrained model described below.
@@ -15,14 +14,12 @@ indicates overfitting.
 
 \textbf{Baseline.} The baseline is a bag-of-words SVM. It removes punctuation, lower-cases the text and
 splits it on whitespace. Removing punctuation makes ``good'', ``good,'' and ``good!''
-one feature, which reduces the training vocabulary from 12{,}899 lower-cased whitespace-separated types to
-8{,}817 and gives each feature more training examples; the cost is that ``!'' and ``?'' are lost. Each
+one feature, which shrinks the vocabulary and gives each feature more training examples; the cost is that ``!'' and ``?'' are lost. Each
 sentence becomes a vector of word counts over the training-split vocabulary, plus one feature that
 counts out-of-vocabulary words. The counts are accumulated in a dictionary-of-keys sparse matrix
 (SciPy's \texttt{dok\_matrix}), which is cheap to update one count at a time, and then converted to
 compressed sparse row format (\texttt{tocsr}), which stores only the non-zero values row by row and is
-the format the SVM computes with efficiently. The training matrix has $6{,}400\times8{,}818$ (56.4
-million) cells but only 79{,}954 non-zero counts (0.14\%, 12.5 per sentence). A linear-kernel SVM
+the format the SVM computes with efficiently. A sentence contains only a few of the thousands of vocabulary words, so almost every entry of the matrix is zero. A linear-kernel SVM
 (scikit-learn's \texttt{SVC}) is trained on these vectors with $C=1000$. $C$ weights the penalty for
 training errors against the width of the margin, so $C=1000$ means almost no regularisation.
 
@@ -39,15 +36,12 @@ sarcasm (``nice procedure'') and from world knowledge (not washing hands is unhy
 \item \emph{``When I moved out to Arizona, Walgreens was the most convenient place to go, and believe me
 I was NOT happy about it.''} (gold negative, predicted neutral). The negativity depends on the scope of
 the negation. \emph{happy} and \emph{convenient} are positive in isolation, and the \emph{not} that
-reverses \emph{happy} is a separate, order-free feature that appears in about as many neutral as
-negative training sentences (197 against 192), so no feature pushes the sentence towards negative.
+reverses \emph{happy} is a separate, order-free feature. Inspecting the training split showed that \emph{not} appears in about as many neutral as negative sentences (197 against 192), so no feature pushes the sentence towards negative.
 Lower-casing also removes the emphasis of ``NOT''.
 \item \emph{``These are really good.''} (gold positive, predicted negative). The sentence is plainly
 positive, so the error points to overfitting rather than a hard case. With $C=1000$ the SVM fits almost
 every training sentence, and the weights go to whichever tokens achieve that fit rather than to general
-sentiment words. In the SVM that separates negative from positive, \emph{good} has a weight of only
-0.03 towards positive, although it appears in 158 positive and only 35 negative training sentences,
-while \emph{really} has a weight of 0.99 towards negative.
+sentiment words. Inspecting the trained SVM confirmed this: in the part that decides between negative and positive, \emph{good} has a weight of only 0.03 towards positive, although it occurs in 158 positive and only 35 negative training sentences, while \emph{really} has a weight of 0.99 towards negative.
 \end{enumerate}
 
 \begin{table*}[!t]
@@ -76,9 +70,7 @@ features, and D, E and F each add one change to an earlier system. I chose each 
 split from three candidates.
 
 Stronger regularisation gives the largest single gain among the classical systems. System A replaces the SVM with
-a linear SVM with $C=0.1$ (scikit-learn's \texttt{LinearSVC}; $C$ = 0.01, 0.1 and 1 gave 0.459, 0.534
-and 0.512) and system B with logistic regression with $C=1$ ($C$ = 0.1, 1 and 10 gave 0.490, 0.525 and
-0.505), both on the baseline's tokens and counts. A's gap falls from the baseline's 0.532 to 0.340
+a linear SVM with $C=0.1$ (scikit-learn's \texttt{LinearSVC}, chosen from 0.01, 0.1 and 1) and system B with logistic regression with $C=1$ (chosen from 0.1, 1 and 10), both on the baseline's tokens and counts. A's gap falls from the baseline's 0.532 to 0.340
 because its training macro-F1 falls (1.000 to 0.874) and its dev macro-F1 rises (0.468 to 0.534). B
 behaves the same way (training 0.918, dev 0.525). Both fix error~3.
 
@@ -88,15 +80,14 @@ unigrams and bigrams, so that ``not happy'' and ``is poor'' become features. The
 a sentence is $(1+\ln tf)\cdot idf(t)$, where $tf$ is the count of $t$ in the sentence and
 $idf(t)=\ln\frac{1+N}{1+df(t)}+1$, with $N$ the number of training sentences and $df(t)$ the number that
 contain $t$; each sentence vector is then scaled to unit length (scikit-learn's
-\texttt{TfidfVectorizer}). With logistic regression at $C=10$ ($C$ = 0.1, 1 and 10 gave 0.322, 0.503 and
-0.550) it reaches 0.550, 0.016 above A. $C=10$ is the largest candidate, so a larger value might do slightly better;
+\texttt{TfidfVectorizer}). With logistic regression at $C=10$ (chosen from 0.1, 1 and 10) it reaches 0.550, 0.016 above A. $C=10$ is the largest candidate, so a larger value might do slightly better;
 I did not test one. C's training macro-F1 is 1.000, the same as the baseline's, so its gain over A and B
 comes from the features, not from a smaller gap. C also labels the sarcastic error~1 correctly.
 
-C still favours the majority class: it labels 137 of the 342 negative dev sentences neutral. System D
+C still favours the majority class: it labels many negative dev sentences neutral. System D
 therefore weights each class $c$ by $N/(3N_c)$, where $N_c$ is the number of training sentences in
 class $c$, so that errors on the rarer negative class cost more (scikit-learn's balanced class weights).
-D labels 106 of the 342 negative sentences neutral, raises negative F1 from 0.382 to 0.411 at a cost of
+D labels fewer negative sentences neutral, raises negative F1 from 0.382 to 0.411 at a cost of
 0.013 in neutral F1 (0.710 to 0.697), and reaches 0.556, the best classical system.
 
 The last two changes, both added to D, lower dev macro-F1. System E prefixes the three tokens after a
@@ -106,9 +97,7 @@ macro-F1 of 0.553. A plausible reason is that D's bigrams already capture short 
 ``not happy'', while a fixed three-token window often runs past the end of the negation. System F keeps
 only the $N_f$ features of D with the highest MI on the training split, using the MI of
 Section~\ref{sec:tokens} with each class against the other two and taking a feature's highest score
-over the three classes. I chose $N_f$ on the dev split from 1k, 5k, 10k, 20k and 40k features, which gave
-0.535, 0.537, 0.539, 0.543 and 0.547; D with all 52{,}539 features reaches 0.556. Dev macro-F1 rises
-with every increase in $N_f$, which indicates that the features with low MI still carry information
+over the three classes. I chose $N_f$ on the dev split from 1k, 5k, 10k, 20k and 40k features; the best, 40k, reaches 0.547, while D with all its features reaches 0.556. Dev macro-F1 rose with every increase in $N_f$, which indicates that the features with low MI still carry information
 that the regularised classifier can use.
 
 \textbf{Improved system.} The six classical systems stay between 0.525 and 0.556. DynaSent was built
@@ -133,8 +122,7 @@ takes about ten minutes and the run-to-run variation described below (0.013) wou
 differences between settings. Instead I used standard values for fine-tuning BERT-style encoders on
 sentence classification: learning rate $2\times10^{-5}$, weight decay 0.01, batch size 32, a linear
 warm-up over the first 10\% of the 600 training steps followed by linear decay, and 3 epochs, fixed in
-advance. Sentences are truncated to 128 subword tokens, which affects 3 of the 6{,}400 training
-sentences. Dev macro-F1 after epochs 1, 2 and 3 is 0.693, 0.713
+advance. Sentences are truncated to 128 subword tokens, which almost no training sentence exceeds. Dev macro-F1 after epochs 1, 2 and 3 is 0.693, 0.713
 and 0.720; the gain per epoch shrinks from 0.020 to 0.007, which indicates that training was close to
 converging by epoch 3. Training is not bit-for-bit reproducible, even with every random seed fixed. The GPU adds
 floating-point numbers in parallel and does not always combine them in the same order, and PyTorch
@@ -166,9 +154,7 @@ hardest class for both systems: RoBERTa's negative recall is 0.603, and it label
 test sentences neutral.
 
 Both systems score slightly higher on the test set than on the dev split: the baseline by 0.004 (0.468
-to 0.472) and RoBERTa by 0.007 (0.720 to 0.727). Both differences are smaller than one bootstrap
-standard error of macro-F1 on these sets (0.012--0.013, from 1{,}000 resamples of each set's
-predictions) and smaller than RoBERTa's run-to-run spread of 0.013. Choosing a system on the dev split
+to 0.472) and RoBERTa by 0.007 (0.720 to 0.727). Both differences are smaller than RoBERTa's run-to-run spread of 0.013. Choosing a system on the dev split
 can make its dev score optimistic, which would show as a lower test score; the test scores are not
 lower, which is consistent with the dev split having been used only for a few coarse choices (the
 system family, the $C$ values, the class weights and $N_f$). One test evaluation cannot separate sampling
