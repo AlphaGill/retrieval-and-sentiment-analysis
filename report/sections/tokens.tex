@@ -23,12 +23,11 @@ $N=33{,}494$ verses, the two scores are
 \mathrm{MI} = \sum_{a,b\in\{0,1\}} \frac{N_{ab}}{N}\log_2\frac{N\,N_{ab}}{N_{a\cdot}\,N_{\cdot b}}, \\
 \chi^2 = \frac{N\,(N_{11}N_{00}-N_{10}N_{01})^2}{N_{1\cdot}\,N_{0\cdot}\,N_{\cdot 1}\,N_{\cdot 0}},
 \end{gather*}
-where a term of the MI sum with $N_{ab}=0$ is 0 (the limit of $x\log x$ as $x\to0$), and MI is in
-bits. I computed both scores on all verses because the analysis is descriptive; the classifier in
-Section~\ref{sec:classification} uses MI computed on its training split only. I excluded tokens in
-fewer than 10 verses before ranking, because counts that small give unreliable scores: a token in a
-handful of verses may be a one-off name or a typo. The threshold removes 9{,}914 of the 13{,}460 token
-types and leaves all six top-10 lists unchanged. Table~\ref{tab:tokens} shows the top 10 tokens by each
+where a term of the MI sum with $N_{ab}=0$ is 0 (the limit of $x\log x$ as $x\to0$). I computed both scores on all verses because the analysis is descriptive; the classifier in
+Section~\ref{sec:classification} uses MI computed on its training split only. Before ranking, I
+excluded tokens that appear in fewer than 10 verses in total (the threshold), because counts that small
+give unreliable scores: a token in a handful of verses may be a one-off name or a typo. Of the 13{,}460
+token types, 9{,}914 fall below the threshold. Table~\ref{tab:tokens} shows the top 10 tokens by each
 score with each token's \emph{verse rate}, the percentage of verses that contain it, in the target
 corpus and in the non-target class.
 
@@ -38,7 +37,7 @@ corpus and in the non-target class.
 \textbf{NT}\\[1pt] \input{tables/tokens_NT}\\[3pt]
 \textbf{OT}\\[1pt] \input{tables/tokens_OT}\\[3pt]
 \textbf{Quran}\\[1pt] \input{tables/tokens_Quran}
-\caption{Top-10 tokens by MI (bits) and by $\chi^2$ for each target corpus, computed on all 33{,}494
+\caption{Top-10 tokens by MI and by $\chi^2$ for each target corpus, computed on all 33{,}494
 verses after excluding tokens in fewer than 10 verses. tgt\% and oth\%: verse rate (percentage of
 verses that contain the token) in the target corpus and in the non-target class (the other two
 corpora). $\downarrow$: the verse rate is lower in the target corpus than in the non-target class.}

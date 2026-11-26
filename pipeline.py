@@ -441,6 +441,79 @@ def write_lda_summary(f, name, lda, averages, coherence):
         f.write(f"{name},{coherence:.3f},{corpus},{k},{averages[corpus][k]:.3f},{words}\n")
 
 
+def write_corpus_statistics(path, names, texts, doc_tokens, stopwords):
+    """Descriptive numbers quoted in the report's Token Analysis section."""
+    corpora = sorted(set(names))
+    lines = []
+
+    lines.append(f"verses: {len(names)} in total")
+    for corpus in corpora:
+        share = 100 * names.count(corpus) / len(names)
+        lines.append(f"  {corpus}: {names.count(corpus)} ({share:.1f}% of all verses)")
+    lines.append(f"stopword list: {len(stopwords)} words")
+
+    # mean verse length in whitespace-separated words (before preprocessing)
+    for corpus in corpora:
+        lengths = []
+        for name, text in zip(names, texts):
+            if name == corpus:
+                lengths.append(len(text.split()))
+        lines.append(f"mean verse length {corpus}: {mean(lengths):.1f} words")
+
+    # how many token types the MIN_DOCS threshold removes
+    verses_with = defaultdict(int)   # token -> number of verses that contain it
+    for tokens in doc_tokens:
+        for token in set(tokens):
+            verses_with[token] += 1
+    removed = 0
+    for token in verses_with:
+        if verses_with[token] < MIN_DOCS:
+            removed += 1
+    lines.append(f"token types: {len(verses_with)}; in fewer than {MIN_DOCS} verses: {removed}; "
+                 f"kept: {len(verses_with) - removed}")
+
+    # the most common token of each corpus, by verse rate
+    for corpus in corpora:
+        counts = defaultdict(int)
+        n_verses = 0
+        for name, tokens in zip(names, doc_tokens):
+            if name == corpus:
+                n_verses += 1
+                for token in set(tokens):
+                    counts[token] += 1
+        top = max(counts, key=lambda token: counts[token])
+        lines.append(f"most common token in {corpus}: {top} ({100 * counts[top] / n_verses:.1f}% of verses)")
+
+    # translation features discussed in the report
+    ot_lord = 0
+    quran_muhammad = 0
+    quran_muhammad_gloss = 0
+    allah = 0
+    gloss = {"Quran": 0, "Bible": 0}
+    for name, text, tokens in zip(names, texts, doc_tokens):
+        if name == "OT" and re.search(r"\bLORD\b", text):
+            ot_lord += 1
+        if name == "Quran":
+            allah += len(re.findall(r"\bAllah\b", text))
+            if "muhammad" in tokens:
+                quran_muhammad += 1
+                if "(Muhammad)" in text:
+                    quran_muhammad_gloss += 1
+        if "(" in text:   # a parenthetical gloss added by the translator
+            gloss["Quran" if name == "Quran" else "Bible"] += 1
+    n_quran = names.count("Quran")
+    n_bible = len(names) - n_quran
+    lines.append(f"OT verses containing 'LORD': {ot_lord}")
+    lines.append(f"Quran verses containing the token muhammad: {quran_muhammad}, "
+                 f"of which with '(Muhammad)': {quran_muhammad_gloss}")
+    lines.append(f"verses with a parenthetical gloss: Quran {100 * gloss['Quran'] / n_quran:.1f}%, "
+                 f"OT and NT {100 * gloss['Bible'] / n_bible:.1f}%")
+    lines.append(f"occurrences of 'Allah' in the Quran: {allah}")
+
+    with open(path, "w") as f:
+        f.write("\n".join(lines) + "\n")
+
+
 def run_part2():
     os.makedirs(OUT_DIR, exist_ok=True)
     stopwords = load_stopwords()
@@ -454,6 +527,8 @@ def run_part2():
     print("\nPart 2: verses per corpus:")
     for corpus in corpora:
         print(f"  {corpus}: {names.count(corpus)}")
+    write_corpus_statistics(os.path.join(OUT_DIR, "part2_corpus_statistics.txt"),
+                            names, texts, doc_tokens, stopwords)
 
     # --- MI and chi-squared: one ranked list per corpus per method ---
     for target in corpora:
