@@ -109,10 +109,9 @@ three, and only the highest-scoring features are kept. Dev macro-F1 rose steadil
 kept, and even the best of the five sizes tried (40{,}000 features) stayed below D, which indicates that
 the low-MI features still carry useful information.
 
-\textbf{Improved system.} All six classical systems stay between 0.525 and 0.556 dev macro-F1. DynaSent was built
-partly from sentences that crowdworkers wrote to fool sentiment models, so sentiment is often
-implicit, sarcastic or compositional, as in errors 1 and 2, and word counts represent none of these
-directly. The improved system is therefore a fine-tuned \texttt{roberta-base} (HuggingFace revision
+\textbf{Improved system.} All six classical systems stay between 0.525 and 0.556 dev macro-F1. Errors 1 and 2 show sentiment that is sarcastic or depends on how words combine, such as the scope
+of a negation, and word counts represent neither directly. Such sentences are expected in DynaSent,
+which was built partly from sentences that crowdworkers wrote to fool sentiment models. The improved system is therefore a fine-tuned \texttt{roberta-base} (HuggingFace revision
 \texttt{e2da8e2}), called \emph{RoBERTa} below: a pretrained transformer encoder that represents each
 token in the context of the whole sentence. I used the plain pretrained model rather than one already
 fine-tuned for sentiment, because such a model may have been trained on DynaSent itself, and I
