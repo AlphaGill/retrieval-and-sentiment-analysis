@@ -3,32 +3,33 @@ retrieval systems answer a set of queries, comparing three religious corpora, an
 that labels the sentiment of short review sentences. All of the work is implemented in a single Python
 script that produces every result reported here.
 
-For the retrieval evaluation, I implemented the standard ranking measures (precision, recall,
-R-precision, average precision and nDCG) and used paired $t$-tests to decide whether the best system on
-each measure is genuinely better than the runner-up. The main lesson was that a higher average score
-does not by itself make a system better. With only ten queries, one query on which a system fails
-completely can open a large gap in the mean, and the test is right not to trust it.
+For the retrieval evaluation (Section~\ref{sec:ir}), I implemented the standard ranking measures
+(precision, recall, R-precision, average precision and nDCG) and used paired $t$-tests to decide
+whether the best system on each measure is better than the second-best system. The main lesson was
+that a higher mean score does not by itself make a system better. With only ten queries, one query on
+which a system fails completely can open a large gap in the mean, and the paired test does not treat
+such a gap as significant.
 
-To compare the Old Testament, the New Testament and the Quran, I ranked words by mutual information and
-$\chi^2$ and trained a topic model on all of their verses. The word rankings showed that these scores
-measure how strongly a word is tied to a corpus, not whether it is more or less common there, so they
-only make sense when read alongside how often each word actually occurs. They also showed that some of
-the clearest differences come from the English translations rather than from the original texts. The
-topic model gave a broader view of the themes the corpora share, but it was sensitive to how it was
-trained, and its topics only became meaningful once I read the verses behind them.
+To compare the Old Testament, the New Testament and the Quran (Sections~\ref{sec:tokens}
+and~\ref{sec:topics}), I ranked tokens (words after preprocessing) by mutual information and $\chi^2$
+and trained a topic model on all of their verses. The rankings showed that these scores measure how
+strongly a token is tied to a corpus, not whether it is more or less common there, so they only make
+sense when read alongside how often each token occurs in each corpus. They also showed that some of the
+largest differences come from the English translations rather than from the original texts. The topic
+model gave a broader view of the themes the corpora share, but it was sensitive to how it was trained,
+and its topics only became meaningful once I read the verses behind them.
 
-For sentiment classification, I started from a bag-of-words SVM and tried a series of changes to the
-features, the regularisation and the classifier, comparing each on a held-out development split. These
-changes helped, but only up to a point: words counted in isolation cannot capture sarcasm, negation or
-sentiment that depends on context, all of which are common in this dataset. Fine-tuning a pretrained
-language model, which reads each word in its context, gave a much larger improvement, and the gain held
-on the test data.
+For sentiment classification (Section~\ref{sec:classification}), I started from a bag-of-words SVM
+and tried a series of changes to the features, the regularisation and the classifier, comparing each
+on a held-out development split. These changes helped, but only up to a point: counts of individual
+words cannot capture sarcasm, negation or sentiment that depends on context, all of which are common in
+this dataset. Fine-tuning a pretrained language model, which represents each word in its context, gave
+a much larger improvement, and the improvement held on the test set.
 
 The hardest part of the text analysis was turning the topic model into something interpretable.
-Different training settings produced quite different topics, so I compared several of them and judged
-each by reading the verses it grouped together rather than by its top words alone. In the
-classification work, the difficulty was knowing which differences to believe. Training the language
-model twice with identical settings gave slightly different scores, so before drawing conclusions I had
-to check that the gaps between systems were larger than this run-to-run variation, and I read the
-remaining errors to see how many were genuine mistakes and how many came from labels that are
-themselves debatable.
+Different training settings produced different topics, so I compared several of them and judged each
+by reading the verses it grouped together rather than by its top tokens alone. In the classification
+work, the difficulty was knowing which differences to believe. Training the language model twice with
+identical settings gave slightly different scores, so before drawing conclusions I checked that the
+gaps between systems were larger than this run-to-run variation. I also read the remaining errors to
+see how many were genuine mistakes and how many came from labels that are themselves debatable.

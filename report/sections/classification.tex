@@ -1,141 +1,174 @@
-The final experiment turns from describing text to classifying it: each DynaSent sentence is labelled
-positive, negative or neutral. I shuffled the 8{,}000 labelled sentences with \texttt{random.Random(0)}
-and split them \textbf{80\% train (6{,}400) / 20\% dev (1{,}600)}. The labels are unbalanced (49\%
-neutral, 30\% positive, 21\% negative). Everything learned or chosen (vocabularies, IDF weights,
-hyperparameters, the number of epochs and the choice of final system) uses only these two splits, and
-every system is scored on the same 1{,}600 dev sentences. Precision, recall and F1 come from my own code
-(0/0 counts as 0), and the macro scores are unweighted means over the three classes. I used no
-sentiment lexicon and no other labelled dataset; the only external resource is the pretrained
-\texttt{roberta-base} model described below. I also checked that the test file shares no sentence
-IDs or texts with the training file.
+The last part of the work is a classifier that labels each DynaSent sentence (a short sentence, mostly
+from Yelp reviews) as positive, negative or neutral. I shuffled the 8{,}000 labelled sentences with a
+fixed seed (0) and split them into a \emph{training split} of 6{,}400 sentences and a development split
+(\emph{dev split}) of 1{,}600. The labels are unbalanced: 49.2\% neutral, 29.7\% positive and 21.1\%
+negative. Everything learned or chosen (vocabularies, IDF weights, MI scores, hyperparameters, the
+number of epochs and the final system) comes from these two splits, and I compared all systems on the
+same 1{,}600 dev sentences. I used the \emph{test set} (1{,}500 sentences, sharing no ID or text with the
+8{,}000) once, at the end. I used no sentiment lexicon and no other labelled dataset; the only external
+resource is the pretrained model described below.
 
-\textbf{Baseline.} The baseline removes punctuation, lower-cases the text and splits it on whitespace.
-Removing punctuation makes \emph{good}, \emph{good,} and \emph{good!} the same feature, which shrinks
-the training vocabulary from 12{,}899 lower-cased whitespace-separated types to 8{,}817 and gives each feature more
-training examples; the cost is that ``!'' and ``?'' are lost. Each sentence becomes a vector of word
-counts over the training-split vocabulary, with one extra feature that counts out-of-vocabulary words.
-The counts are first collected in a SciPy \texttt{dok\_matrix} (a dictionary keyed by (row, column),
-which is cheap to update one count at a time) and then converted with \texttt{.tocsr()} to compressed
-sparse row format, which stores only the non-zero values row by row and is the format scikit-learn's
-SVM computes with efficiently. The training matrix is $6{,}400\times8{,}818$ but holds only 79{,}954
-non-zero counts (0.14\%, about 12.5 per sentence), so a dense matrix would waste memory and time on
-56 million zeros. A linear SVM with $C=1000$ is trained on these vectors
-(scikit-learn \texttt{SVC(C=1000, kernel="linear")}; $C$ is the penalty on training errors, so a large
-$C$ means very weak regularisation). The baseline \textbf{memorises the training split} (macro-F1 1.000)
-but reaches only \textbf{0.468} on dev. Negative is its weakest class (F1 0.334, precision 0.301): it
-predicts negative for 124 positive and 173 neutral dev sentences, so its errors run in all directions.
-To understand these failures I read its dev errors; the three below are typical, and each suggests a
-different cause.
+For each class $c$, precision is $P_c = TP_c/(TP_c+FP_c)$, recall $R_c = TP_c/(TP_c+FN_c)$ and
+$F1_c = 2P_cR_c/(P_c+R_c)$, where $TP_c$ counts sentences of class $c$ predicted as $c$, $FP_c$ sentences
+of another class predicted as $c$, and $FN_c$ sentences of class $c$ predicted as another class; a 0/0
+ratio counts as 0. \emph{Macro-F1}, the main score, is the unweighted mean of $F1_c$ over the three
+classes, so each class counts equally despite the imbalance (macro precision and recall are defined
+the same way). The \emph{gap} of a system is its training macro-F1 minus its dev macro-F1; a large gap
+indicates overfitting.
+
+\textbf{Baseline.} The baseline is a bag-of-words SVM. It removes punctuation, lower-cases the text and
+splits it on whitespace. Removing punctuation makes \emph{good}, \emph{good,} and \emph{good!} one
+feature, which reduces the training vocabulary from 12{,}899 lower-cased whitespace-separated types to
+8{,}817 and gives each feature more training examples; the cost is that ``!'' and ``?'' are lost. Each
+sentence becomes a vector of word counts over the training-split vocabulary, plus one feature that
+counts out-of-vocabulary words. The counts are accumulated in a dictionary-of-keys sparse matrix
+(SciPy's \texttt{dok\_matrix}), which is cheap to update one count at a time, and then converted to
+compressed sparse row format (\texttt{tocsr}), which stores only the non-zero values row by row and is
+the format the SVM computes with efficiently. The training matrix has $6{,}400\times8{,}818$ (56.4
+million) cells but only 79{,}954 non-zero counts (0.14\%, 12.5 per sentence). A linear-kernel SVM
+(scikit-learn's \texttt{SVC}) is trained on these vectors with $C=1000$. $C$ weights the penalty for
+training errors against the width of the margin, so $C=1000$ means almost no regularisation.
+
+The baseline memorises the training split and generalises poorly: its macro-F1 is 1.000 on the
+training split and 0.468 on the dev split, a gap of 0.532. Negative is its weakest class (dev F1 0.334,
+precision 0.301). Its errors run in all directions: on the dev split it labels 124 positive and 173
+neutral sentences negative, and 150 positive sentences neutral. Three dev errors illustrate three
+different causes.
 \begin{enumerate}[beginpenalty=10000]
 \item \emph{``Side note, I am absolutely positive they do not wash their hands after corn starching in
-the back. nice procedure''} (gold neg, predicted pos). The strongest lexical cues (\emph{positive},
-\emph{absolutely}, \emph{nice}) are positive. The negativity comes from sarcasm (``nice procedure'') and
-from world knowledge (not washing hands is unhygienic), while a bag of words sees only the individual
-words.
+the back. nice procedure''} (gold negative, predicted positive). Its sentiment-bearing tokens
+(\emph{positive}, \emph{absolutely}, \emph{nice}) are positive in isolation. The negativity comes from
+sarcasm (``nice procedure'') and from world knowledge (not washing hands is unhygienic).
 \item \emph{``When I moved out to Arizona, Walgreens was the most convenient place to go, and believe me
-I was NOT happy about it.''} (gold neg, predicted neu). This is a problem of negation scope:
-\emph{happy} and \emph{convenient} are positive features, and the \emph{not} that flips them is a
-separate, order-less feature that is as common in neutral as in negative training sentences (197 vs.\
-192), so nothing pushes the sentence firmly towards negative. Lower-casing also removes the emphasis
-of ``NOT''.
-\item \emph{``These are really good.''} (gold pos, predicted neg). A plainly positive sentence, so this
-error points to overfitting rather than a hard case. With $C=1000$ the SVM separates almost every
-training sentence, and the weights go to whichever words achieve that rather than to general sentiment
-words. In the negative-vs-positive decision \emph{good} has a weight of only $-0.03$, although it
-occurs in 158 positive and only 35 negative training sentences, while \emph{really} pushes towards
-negative.
+I was NOT happy about it.''} (gold negative, predicted neutral). The negativity depends on the scope of
+the negation. \emph{happy} and \emph{convenient} are positive in isolation, and the \emph{not} that
+reverses \emph{happy} is a separate, order-free feature that appears in about as many neutral as
+negative training sentences (197 against 192), so no feature pushes the sentence towards negative.
+Lower-casing also removes the emphasis of ``NOT''.
+\item \emph{``These are really good.''} (gold positive, predicted negative). The sentence is plainly
+positive, so the error points to overfitting rather than a hard case. With $C=1000$ the SVM fits almost
+every training sentence, and the weights go to whichever tokens achieve that fit rather than to general
+sentiment words. In the SVM that separates negative from positive, \emph{good} has a weight of only
+0.03 towards positive, although it appears in 158 positive and only 35 negative training sentences,
+while \emph{really} has a weight of 0.99 towards negative.
 \end{enumerate}
 
 \begin{table*}[!t]
 \centering
 \small
 \input{tables/dev_comparison}
-\caption{All systems compared on the same dev split (macro-F1 on train and dev; per-class dev
-F1).}
+\caption{All systems on the same dev split (1{,}600 sentences): macro-F1 on the training split
+(6{,}400 sentences) and on the dev split, and dev F1 for each class. A--F are the classical systems; D, E and F
+each add one change to the system named in their label. All $C$ values were chosen on the dev split.}
 \label{tab:dev}
 
 \medskip
 \scriptsize
 \input{tables/classification}
-\caption{Final results (\texttt{classification.csv}). Both systems are trained on the training
-split only.}
+\caption{Precision (P), recall (R) and F1 (F) for each class and their macro-averages, for the baseline
+and the improved system (fine-tuned \texttt{roberta-base}) on the training split (6{,}400 sentences),
+the dev split (1{,}600) and the test set (1{,}500). Both systems are trained on the training split only;
+the test set was used once.}
 \label{tab:final}
 \end{table*}
 
-\textbf{Classical improvements.} These errors suggested two directions: reducing overfitting (error 3) and
-giving the model features for negation and emphasis (error 2). I compared a sequence of cumulative
-configurations on dev (Table~\ref{tab:dev}); from C onwards each adds a single change. Replacing the
-SVM by a more strongly regularised linear model on the same counts, \textbf{A} (scikit-learn
-\texttt{LinearSVC}, $C=0.1$) or \textbf{B} (\texttt{LogisticRegression}, $C=1$), reduced overfitting
-(train F1 0.87--0.92) and raised dev macro-F1 to 0.525--0.534, and both fix error 3. Regularisation alone
-brought little beyond that, so I turned to the features. \textbf{C} uses a new tokeniser that keeps ``!''
-and ``?'' as tokens and splits ``n't'' into ``not'', with tf-idf weights on unigrams \emph{and bigrams}
-(\texttt{TfidfVectorizer} with \texttt{ngram\_range=(1,2)} and \texttt{sublinear\_tf=True}, i.e.\ term
-frequency $1+\log tf$, smoothed idf $\ln\frac{1+N}{1+df}+1$ and L2-normalised rows), so that ``not
-happy'' and ``is poor'' become features; with logistic regression ($C=10$) it reaches 0.550. Since C
-still favours the majority class (it predicts 137 of the 342 negative dev sentences as neutral),
-\textbf{D} adds balanced class weights (\texttt{class\_weight="balanced"}, which weights class $c$ by
-$N/(3N_c)$). It predicts only 106 of them as neutral, raising negative F1 from 0.382 to 0.411 at a small
-cost to neutral (0.710 $\to$ 0.697), and with a macro-F1 of 0.556 it is the best classical system.
+\textbf{Classical systems.} The three errors point to two problems: a large gap (error~3) and features
+that cannot represent negation or emphasis (error~2). The classical systems A--F
+(Table~\ref{tab:dev}) address them in turn: A and B change only the classifier, C changes the
+features, and D, E and F each add one change to an earlier system. I chose each $C$ value on the dev
+split from three candidates.
 
-The last two changes, both built on D, did not help. \textbf{E} marks the 3 words after a negator
-(\texttt{NOT\_happy}) to target error 2. It fixes that error but lowers macro-F1 slightly (0.553),
-probably because the bigrams already cover short negations such as ``not happy'', a fixed window often
-gets the scope wrong, and the extra features are sparser. \textbf{F} keeps only the 40k of D's 52{,}539
-features with the highest MI on the training split (the MI code of Section~\ref{sec:tokens}, each class against the
-other two, taking a feature's highest score over the classes; $N$ chosen on dev from 1k--40k). It
-lowers macro-F1 to 0.547, and smaller $N$ is worse (0.535 at 1k): the regularisation already
-down-weights uninformative features, while selection discards rare but useful ones.
+Stronger regularisation gives the largest single gain among the classical systems. System A replaces the SVM with
+a linear SVM with $C=0.1$ (scikit-learn's \texttt{LinearSVC}; $C$ = 0.01, 0.1 and 1 gave 0.459, 0.534
+and 0.512) and system B with logistic regression with $C=1$ ($C$ = 0.1, 1 and 10 gave 0.490, 0.525 and
+0.505), both on the baseline's tokens and counts. A's gap falls from the baseline's 0.532 to 0.340
+because its training macro-F1 falls (1.000 to 0.874) and its dev macro-F1 rises (0.468 to 0.534). B
+behaves the same way (training 0.918, dev 0.525). Both fix error~3.
 
-\textbf{Fine-tuned RoBERTa.} All the classical systems plateau around 0.55. DynaSent was built partly
-from sentences written to fool models, so sentiment is often implicit, sarcastic or compositional
-(errors 1--2), and word counts cannot represent it. I therefore fine-tuned \texttt{roberta-base}
-(HuggingFace revision \texttt{e2da8e2}), a contextual encoder that models word order and has broad
-prior knowledge of language. I used the plain pretrained checkpoint rather than an off-the-shelf
-sentiment model, because such a model may already have been trained on DynaSent, and I preferred
-fine-tuning to training a linear classifier on frozen sentence embeddings, because fine-tuning adapts
-the whole representation to the task. roberta-base was pretrained in 2019 on books, Wikipedia, news and
-web text. To check for overlap with this data I read its documented pretraining corpora (BookCorpus,
-English Wikipedia, CC-News, OpenWebText and Stories): none of them is a sentiment dataset, and DynaSent
-was released in 2021, after the model, so it cannot have seen the DynaSent labels or the
-crowdworker-written sentences, and its pretraining (masked-word prediction) uses no labels. The web
-portions may still contain some of the original sentences, most of which come from public Yelp
-reviews. Those corpora cannot be searched sentence by sentence and I used no other DynaSent files, so
-this overlap could not be measured and the RoBERTa scores carry this caveat.
+Better features raise dev macro-F1 further. System C uses a new tokeniser that keeps ``!'' and
+``?'' as tokens and rewrites ``n't'' as ``not'', and it represents each sentence by tf-idf weights of
+unigrams and bigrams, so that ``not happy'' and ``is poor'' become features. The weight of term $t$ in
+a sentence is $(1+\ln tf)\cdot idf(t)$, where $tf$ is the count of $t$ in the sentence and
+$idf(t)=\ln\frac{1+N}{1+df(t)}+1$, with $N$ the number of training sentences and $df(t)$ the number that
+contain $t$; each sentence vector is then scaled to unit length (scikit-learn's
+\texttt{TfidfVectorizer}). With logistic regression at $C=10$ ($C$ = 0.1, 1 and 10 gave 0.322, 0.503 and
+0.550) it reaches 0.550, 0.016 above A. $C=10$ is the largest candidate, so a larger value might do slightly better;
+I did not test one. C's training macro-F1 is 1.000, the same as the baseline's, so its gain over A and B
+comes from the features, not from a smaller gap. C also labels the sarcastic error~1 correctly.
 
-A three-class classification head (\texttt{AutoModelFor\allowbreak SequenceClassification}) was trained together
-with the whole model on the training split only, using AdamW (learning rate $2\times10^{-5}$, weight
-decay 0.01), a linear warm-up over the first 10\% of the 600 steps followed by linear decay, batches of
-32 and at most 128 tokens per sentence (only 3 of the 6{,}400 training sentences are longer). I fixed
-\textbf{3 epochs in advance} and kept the final epoch; training took about 10 minutes on an Apple M5.
-Dev macro-F1 after epochs 1--3 was 0.693, 0.713 and \textbf{0.720}. Training on the Apple GPU (MPS) is
-not bit-for-bit deterministic (two earlier runs with identical settings gave 0.721 and 0.731), but this
-variation is small compared with the 0.16 gap to the best classical system.
+C still favours the majority class: it labels 137 of the 342 negative dev sentences neutral. System D
+therefore weights each class $c$ by $N/(3N_c)$, where $N_c$ is the number of training sentences in
+class $c$, so that errors on the rarer negative class cost more (scikit-learn's balanced class weights).
+D labels 106 of the 342 negative sentences neutral, raises negative F1 from 0.382 to 0.411 at a cost of
+0.013 in neutral F1 (0.710 to 0.697), and reaches 0.556, the best classical system.
 
-\textbf{Results.} Table~\ref{tab:final} gives the final scores. On dev the improved system gains
-\textbf{+0.252 macro-F1} (0.468 $\to$ 0.720), and \emph{every} class improves: positive F1 by $+0.273$,
-negative by $+0.303$ (precision 0.301 $\to$ 0.682) and neutral by $+0.181$. The macro gain therefore
-does not hide a class that got worse, and the largest gain is on the class the baseline handled worst.
-The improved system also overfits much less (train 0.863 vs.\ 1.000). It fixes 516 of the baseline's 791
-dev errors, including errors 2 and 3 above, although the sarcastic error 1 is still predicted positive.
-Its remaining 407 errors lie mostly on the boundary between neutral and the polar classes (97 positive
-and 75 negative sentences predicted neutral, 141 neutral sentences predicted polar). The rest involve
-implicit sentiment that needs world knowledge (``They have a huge line here and two counters open'',
-gold negative) or labels that look debatable (``He got all new tires, but the next day one popped'',
-gold positive). The labels are majority votes of five annotators, so some disagreement is inherent.
+The last two changes, both added to D, lower dev macro-F1. System E prefixes the three tokens after a
+negator (\emph{not}, \emph{no}, \emph{never}, \dots) with \texttt{NOT\_} to target error~2. It fixes
+error~2 and raises negative F1 from 0.411 to 0.418, but it lowers neutral F1 from 0.697 to 0.684, for a
+macro-F1 of 0.553. A plausible reason is that D's bigrams already capture short negations such as
+``not happy'', while a fixed three-token window often runs past the end of the negation. System F keeps
+only the $N_f$ features of D with the highest MI on the training split, using the MI of
+Section~\ref{sec:tokens} with each class against the other two and taking a feature's highest score
+over the three classes. I chose $N_f$ on the dev split from 1k, 5k, 10k, 20k and 40k features, which gave
+0.535, 0.537, 0.539, 0.543 and 0.547; D with all 52{,}539 features reaches 0.556. Dev macro-F1 rises
+with every increase in $N_f$, which indicates that the features with low MI still carry information
+that the regularised classifier can use.
 
-With all choices fixed, I used the 1{,}500 test sentences (no overlap with the training data, and the
-same label distribution) once, at the end. The baseline was retrained on the same training split with
-the same seed, and the improved system is the saved fine-tuned model. On test the improved system gains
-\textbf{+0.255 macro-F1} (0.472 $\to$ 0.727), against $+0.252$ on dev, and every class improves again:
-positive by $+0.249$ (0.473 $\to$ 0.722), negative by $+0.305$ (0.345 $\to$ 0.650) and neutral by
-$+0.210$ (0.598 $\to$ 0.808). Negative remains the hardest class for both systems (improved recall
-0.603, with 66 of the 317 negative test sentences predicted neutral), and neutral remains the easiest.
+\textbf{Improved system.} The six classical systems stay between 0.525 and 0.556. DynaSent was built
+partly from sentences that crowdworkers wrote to fool sentiment models, so sentiment is often
+implicit, sarcastic or compositional, as in errors 1 and 2, and word counts represent none of these
+directly. The improved system is therefore a fine-tuned \texttt{roberta-base} (HuggingFace revision
+\texttt{e2da8e2}), called \emph{RoBERTa} below: a pretrained transformer encoder that represents each
+token in the context of the whole sentence. I used the plain pretrained model rather than one already
+fine-tuned for sentiment, because such a model may have been trained on DynaSent itself. I fine-tuned the
+whole encoder rather than training a classifier on frozen sentence embeddings, so that the
+representation itself adapts to this label set. \texttt{roberta-base} was pretrained in 2019 on
+BookCorpus, English Wikipedia, CC-News, OpenWebText and Stories by predicting masked tokens, without
+labels. None of these corpora is a sentiment dataset, and DynaSent was released in 2021, so the model
+cannot have seen the DynaSent labels or the crowdworker-written sentences. The web corpora may contain
+some of the original Yelp sentences; they cannot be searched sentence by sentence, so this overlap is
+unmeasured and the RoBERTa scores carry that caveat.
 
-The dev and test results agree closely: the baseline moves from 0.468 to 0.472 and the improved system
-from 0.720 to 0.727. Both changes are within the $\pm$0.01 run-to-run variation I measured for RoBERTa
-and within the sampling noise expected from 1{,}500--1{,}600 sentences, so there is \emph{no}
-significant difference between dev and test and nothing suggests that I overfitted to the dev split.
-This is expected, since dev and test are random samples of the same pool of sentences with the same
-class balance, and I used dev only for a handful of coarse choices (the system family, the $C$ values
-and the class weighting) rather than for extensive tuning.
+A classification head (one hidden layer and an output layer applied to the representation of the
+sentence's first token) is trained together with the whole encoder on the training split, minimising
+cross-entropy with the AdamW optimiser. I did not tune the hyperparameters, because each fine-tuning run
+takes about ten minutes and the run-to-run variation described below (0.013) would hide small
+differences between settings. Instead I used standard values for fine-tuning BERT-style encoders on
+sentence classification: learning rate $2\times10^{-5}$, weight decay 0.01, batch size 32, a linear
+warm-up over the first 10\% of the 600 training steps followed by linear decay, and 3 epochs, fixed in
+advance. Sentences are truncated to 128 subword tokens, which affects 3 of the 6{,}400 training
+sentences. I kept the model after the final epoch. Dev macro-F1 after epochs 1, 2 and 3 is 0.693, 0.713
+and 0.720; the gain per epoch shrinks from 0.020 to 0.007, which indicates that training was close to
+converging by epoch 3. GPU training is not bit-for-bit deterministic: four runs with identical settings
+gave dev macro-F1 of 0.720 (the run kept), 0.721, 0.731 and 0.733. This spread of 0.013 is small against
+the difference of 0.164 between RoBERTa (0.720) and the best classical system, D (0.556).
+
+\textbf{Results.} RoBERTa improves on the baseline in every class (Table~\ref{tab:final}). On the dev
+split, macro-F1 rises by 0.252 (0.468 to 0.720). Positive F1 rises by 0.273, negative F1 by 0.303 (with
+negative precision rising from 0.301 to 0.682) and neutral F1 by 0.181. The macro gain therefore hides
+no class that got worse, and the largest gain is on the baseline's weakest class. RoBERTa's gap is 0.143
+(training 0.863, dev 0.720), against the baseline's 0.532.
+
+RoBERTa corrects 516 of the baseline's 791 dev errors, including errors 2 and 3, but it still labels the
+sarcastic error~1 positive, which C, D and E label correctly. Of RoBERTa's 407 dev errors, 313 (77\%)
+lie on the boundary between neutral and the two polar classes: it labels 97 positive and 75 negative
+sentences neutral and 141 neutral sentences positive or negative. The other 94 errors confuse positive
+and negative. Reading them shows implicit sentiment that needs world knowledge (``They have a huge line
+here and two counters open'', gold negative, predicted positive) and labels that look debatable (``He
+got all new tires, but the next day one popped'', gold positive, predicted negative). Each label is the
+majority vote of five annotators, so some disagreement is inherent.
+
+On the test set, RoBERTa's gain over the baseline matches its gain on the dev split. Macro-F1 rises by
+0.255 (0.472 to 0.727), against 0.252 on the dev split. Positive F1 rises by 0.249 (0.473 to 0.722),
+negative F1 by 0.305 (0.345 to 0.650) and neutral F1 by 0.210 (0.598 to 0.808). Negative remains the
+hardest class for both systems: RoBERTa's negative recall is 0.603, and it labels 66 of the 317 negative
+test sentences neutral.
+
+Both systems score slightly higher on the test set than on the dev split: the baseline by 0.004 (0.468
+to 0.472) and RoBERTa by 0.007 (0.720 to 0.727). Both differences are smaller than one bootstrap
+standard error of macro-F1 on these sets (0.012--0.013, from 1{,}000 resamples of each set's
+predictions) and smaller than RoBERTa's run-to-run spread of 0.013. Choosing a system on the dev split
+can make its dev score optimistic, which would show as a lower test score; the test scores are not
+lower, which is consistent with the dev split having been used only for a few coarse choices (the
+system family, the $C$ values, the class weights and $N_f$). One test evaluation cannot separate sampling
+noise from a test set that is slightly easier.

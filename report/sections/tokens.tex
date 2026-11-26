@@ -1,33 +1,35 @@
-The second experiment moves from evaluating systems to comparing collections of text, starting with
-individual tokens. The data contains 33{,}494 verses (OT 20{,}766, NT 7{,}112, Quran 5{,}616), and I
-treated each verse as one document. I split the text into runs of letters and digits, which removes
-punctuation and splits possessives and hyphenated words; case-folded it, so that a capitalised word at
-the start of a sentence counts as the same token as elsewhere; and removed the words in the provided
-stopword list (\texttt{englishST.txt}), function words such as \emph{the} and \emph{and} that occur in
-every corpus and say nothing about any of them. I chose not to stem. Stemming helps retrieval by
-matching different forms of a word, but this analysis is descriptive, so the rankings have to be
-readable and interpretable: a Porter stemmer would turn \emph{revelations} into \emph{revel} and
-\emph{disciples} into \emph{discipl}, which hides the word being described. Keeping the inflected
-forms separate splits some counts, but the top-ranked tokens are frequent enough for this not to
-matter. Case folding merges the OT's ``LORD'' (the translation's rendering of the divine name, in
-5{,}002 OT verses) with ``Lord''.
+I compared the Old Testament (OT), the New Testament (NT) and the Quran first through the tokens that
+distinguish each of them. The data contains 33{,}494 verses (OT 20{,}766, NT 7{,}112, Quran 5{,}616),
+and I treated each verse as one document. A token is a word after preprocessing, which has three steps.
+I split the text into runs of letters and digits, which removes punctuation and splits possessives and
+hyphenated words. I case-folded it, so that a capitalised word at the start of a sentence becomes the
+same token as its lower-case form. I removed the tokens in a standard English stopword list (570
+function words such as \emph{the} and \emph{and}), because they occur in every corpus and carry no
+information about any one of them. Case folding also merges the OT's ``LORD'' (the translation's
+rendering of the divine name, in 5{,}002 OT verses) with ``Lord''. I did not stem the tokens. Stemming
+helps retrieval by matching different forms of a word, but this analysis describes the corpora, so each
+ranked token must be a readable word: a Porter stemmer reduces \emph{revelations} to \emph{revel} and
+\emph{disciples} to \emph{discipl}. The cost is that inflected forms such as \emph{king} and
+\emph{kings} are counted separately.
 
-Each corpus in turn was the target class, with the other two together as the non-target class. For
-every token I counted verses in a $2\times2$ table: $N_{11}$ target verses contain the token, $N_{10}$
-non-target verses contain it, and $N_{01}$ and $N_{00}$ are the corresponding verses without it. With
-the row totals $N_{1\cdot}=N_{11}+N_{10}$ and $N_{0\cdot}$, the column totals $N_{\cdot1}=N_{11}+N_{01}$
-and $N_{\cdot0}$, and $N$ verses in all, the two scores are
+For each target corpus, the other two corpora together form the \emph{non-target class}. Each token gets
+a $2\times2$ table of verse counts $N_{ab}$, where $a=1$ if the verse contains the token and $a=0$
+otherwise, and $b=1$ if the verse is in the target corpus and $b=0$ if it is in the non-target class.
+For example, $N_{11}$ counts target verses that contain the token and $N_{10}$ non-target verses that
+contain it. With row totals $N_{a\cdot}=N_{a1}+N_{a0}$, column totals $N_{\cdot b}=N_{1b}+N_{0b}$ and
+$N=33{,}494$ verses, the two scores are
 \begin{gather*}
 \mathrm{MI} = \sum_{a,b\in\{0,1\}} \frac{N_{ab}}{N}\log_2\frac{N\,N_{ab}}{N_{a\cdot}\,N_{\cdot b}}, \\
-\chi^2 = \frac{N\,(N_{11}N_{00}-N_{10}N_{01})^2}{N_{\cdot 1}\,N_{1\cdot}\,N_{0\cdot}\,N_{\cdot 0}},
+\chi^2 = \frac{N\,(N_{11}N_{00}-N_{10}N_{01})^2}{N_{1\cdot}\,N_{0\cdot}\,N_{\cdot 1}\,N_{\cdot 0}},
 \end{gather*}
-where a term of the MI sum with $N_{ab}=0$ counts as 0. I ignored tokens that occur in fewer than 10
-verses in total, because counts that small are weak evidence about a corpus: a word in a handful of
-verses may be there by chance, or be a one-off name or a typo, so its score would be noisy. This
-removes 9{,}914 of the 13{,}460 token types but leaves every top-10 list unchanged. Because this is a
-descriptive analysis of the three corpora, the scores are computed on all verses; when I later used MI
-to select features for a classifier (Section~\ref{sec:classification}), it was computed on the
-training split only. Table~\ref{tab:tokens} shows the resulting rankings.
+where a term of the MI sum with $N_{ab}=0$ is 0 (the limit of $x\log x$ as $x\to0$), and MI is in
+bits. I computed both scores on all verses because the analysis is descriptive; the classifier in
+Section~\ref{sec:classification} uses MI computed on its training split only. I excluded tokens in
+fewer than 10 verses before ranking, because counts that small give unreliable scores: a token in a
+handful of verses may be a one-off name or a typo. The threshold removes 9{,}914 of the 13{,}460 token
+types and leaves all six top-10 lists unchanged. Table~\ref{tab:tokens} shows the top 10 tokens by each
+score with each token's \emph{verse rate}, the percentage of verses that contain it, in the target
+corpus and in the non-target class.
 
 \begin{table}[!htb]
 \centering
@@ -35,48 +37,51 @@ training split only. Table~\ref{tab:tokens} shows the resulting rankings.
 \textbf{NT}\\[1pt] \input{tables/tokens_NT}\\[3pt]
 \textbf{OT}\\[1pt] \input{tables/tokens_OT}\\[3pt]
 \textbf{Quran}\\[1pt] \input{tables/tokens_Quran}
-\caption{Top-10 tokens by MI and $\chi^2$ for each target corpus. tgt\%/oth\% = percentage of
-verses in the target corpus / in the other two corpora that contain the token. $\downarrow$ marks tokens
-that are \emph{less} common in the target corpus than in the others.}
+\caption{Top-10 tokens by MI (bits) and by $\chi^2$ for each target corpus, computed on all 33{,}494
+verses after excluding tokens in fewer than 10 verses. tgt\% and oth\%: verse rate (percentage of
+verses that contain the token) in the target corpus and in the non-target class (the other two
+corpora). $\downarrow$: the verse rate is lower in the target corpus than in the non-target class.}
 \label{tab:tokens}
 \end{table}
 
-For each corpus the two lists share most of their words but order them differently. MI weights each
-cell by its probability, so it favours \emph{frequent} tokens that split the classes moderately well:
-\emph{god} (35\% vs.\ 12\% of verses) is MI's top Quran token but only second for $\chi^2$, and MI
-places \emph{lord}, \emph{israel}, \emph{king} and \emph{land} in the NT list. $\chi^2$ measures the
-deviation from independence, so it prefers tokens that are almost \emph{exclusive} to one class even
-when they are rarer, such as \emph{paul}, \emph{peter} and \emph{john} (NT) or \emph{revelations},
-\emph{guidance} and \emph{deeds} (Quran), and it drops the frequent but less exclusive tokens.
+The two scores agree on most tokens but order them differently. Their top-10 lists share 8 tokens for
+the NT and 9 for the OT and the Quran. MI weights each cell of the table by its share of the verses, so
+it favours frequent tokens that separate the classes moderately. \emph{god} (verse rate 35.3\% in the
+Quran against 12.4\% in the non-target class) is MI's top Quran token but second for $\chi^2$, and only
+MI ranks \emph{king} and \emph{land} in the NT top 10. $\chi^2$ measures how far the table departs from
+independence, so it favours tokens that are almost exclusive to one class even when they are rarer. Its
+NT list adds \emph{john} (1.7\% against 0.0\%) and \emph{spirit}, and its Quran list adds \emph{deeds}
+(4.0\% against 0.2\%).
 
-The table also shows that a high score does not say which class a token belongs to: MI and $\chi^2$
-measure the \emph{strength} of an association, not its \emph{direction}. Both scores are symmetric in
-the two classes (swapping target and non-target leaves them unchanged), so a token that is unusually
-\emph{rare} in the target scores as highly as one that is unusually common. Several top tokens are therefore \emph{under}-represented in the target
-($\downarrow$): \emph{lord} is in 8\% of NT verses but 24\% of the others, and \emph{israel} is in 0.4\%
-of Quran verses against 7.5\%. The OT lists are dominated by what the OT \emph{lacks}: \emph{jesus},
-\emph{christ}, \emph{muhammad}, \emph{believers} and \emph{faith}, each in 0--2 OT verses. This is a
-consequence of the corpus sizes. The OT holds 62\% of all verses, so its non-target class is the small
-NT+Quran set, and that set's most distinctive words rise to the top of the OT list. The rankings must
-therefore be read together with the verse rates, and only the tokens without $\downarrow$ characterise
-the target.
+A high score does not show the direction of the association. Both scores are unchanged when the two
+classes are swapped, so a token that is unusually rare in the target corpus scores as high as one that
+is unusually common. Several top-10 tokens are of the first kind ($\downarrow$ in Table~\ref{tab:tokens}).
+In the NT lists, \emph{lord} has a verse rate of 8.0\% against 23.8\% in the non-target class, and
+\emph{israel}, \emph{king} and \emph{land} follow the same pattern. In the Quran list, \emph{israel} has
+a verse rate of 0.4\% against 7.5\%. The OT lists are dominated by such tokens: \emph{jesus},
+\emph{christ}, \emph{muhammad} and \emph{believers} appear in no OT verse and \emph{faith} in two. This
+follows from the corpus sizes. The OT holds 62\% of all verses, so its non-target class is the smaller
+NT and Quran together, and the tokens that distinguish that pair rise to the top of the OT lists. The
+rankings must therefore be read with the verse rates: only the tokens without $\downarrow$ describe what
+is characteristic of the target corpus.
 
-Read this way, the rankings give a clear picture of each corpus. The \textbf{NT} is about a person and
-the people around him: \emph{jesus} (12\% vs.\ 0.1\%), \emph{christ}, \emph{disciples}, \emph{paul},
-\emph{peter} and \emph{john}, together with \emph{spirit}. The \textbf{OT} is about a nation's history:
-\emph{israel}, \emph{king}, \emph{judah} (3.3\% vs.\ 0.07\%) and \emph{lord}. The \textbf{Quran} is about
-belief and its consequences: \emph{believers}/\emph{unbelievers}, \emph{torment}, \emph{guidance},
-\emph{revelations}, \emph{messenger} and \emph{deeds}. It is also far more \emph{homogeneous}: a third of
-its verses contain \emph{god}, and its top tokens are formulaic words that recur across a few percent of
-all its verses.
+Read in this way, the rankings give each corpus a distinct profile. The NT centres on one person and his
+followers: \emph{jesus} (11.8\% against 0.1\%), \emph{christ}, \emph{disciples}, \emph{paul},
+\emph{peter} and \emph{john}. The OT centres on a nation's history: \emph{israel} (9.7\% against 0.7\%),
+\emph{king} (8.1\% against 0.7\%) and \emph{judah} (3.3\% against 0.1\%). The Quran centres on belief and
+its consequences: \emph{believers}, \emph{torment}, \emph{unbelievers}, \emph{revelations} and
+\emph{guidance} each appear in 3.0--5.7\% of Quran verses and in under 0.05\% of non-target verses. The
+Quran's vocabulary is also the most concentrated: its most common token, \emph{god}, appears in 35.3\%
+of its verses, against 26.2\% for the OT's most common token (\emph{lord}) and 14.8\% for the NT's
+(\emph{god}).
 
-Not all of these differences come from the original texts, however; several come from the translations
-and the data. (1) \emph{muhammad}, the top $\chi^2$ Quran token, is mostly a translator's insertion:
-351 of the 369 Quran verses containing it have the parenthetical ``(Muhammad)'' added to say who is
-addressed, and 24\% of Quran verses contain such glosses against under 1\% of Bible verses. (2) The
-Quran translation writes ``God'' rather than ``Allah'' (one occurrence), so it shares the token
-\emph{god} with the Bible, whereas ``Allah'' would have been a perfectly exclusive marker. (3) The OT's
-``LORD'' convention makes \emph{lord} an OT marker. (4) The NT translation has its own style, for
-example a heavy use of ``things'' (7.8\% vs.\ 1.8\%, as in Paul's ``all things''). (5) The unbalanced
-corpus sizes change what each non-target class looks like, as shown above. Average verse lengths are
-similar (22--26 words), so length is not a major factor.
+Several of these differences come from the English translations and the data rather than from the
+original texts. (1) \emph{muhammad}, the top $\chi^2$ token for the Quran, is mostly a translator's
+insertion: 351 of the 369 Quran verses that contain it have ``(Muhammad)'' added in parentheses to name
+the person addressed. Parenthetical glosses of this kind appear in 24.2\% of Quran verses against 0.9\%
+of OT and NT verses. (2) The Quran translation writes ``God'' rather than ``Allah'' (``Allah'' occurs
+once), so the Quran shares the token \emph{god} with the OT and NT. (3) The OT translation's ``LORD''
+convention makes \emph{lord} an OT marker. (4) Translation style differs: the NT uses \emph{things} in
+7.8\% of its verses against 1.8\% in the non-target class (e.g.\ Paul's ``all things''). (5) The
+unbalanced corpus sizes change what each non-target class contains, as the OT lists show. Verse length
+does not explain the differences: mean verse lengths are 22.4 (NT), 25.5 (OT) and 24.7 (Quran) words.
