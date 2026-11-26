@@ -12,9 +12,10 @@ such a gap as significant.
 
 To compare the Old Testament, the New Testament and the Quran (Sections~\ref{sec:tokens}
 and~\ref{sec:topics}), I ranked tokens (words after preprocessing) by mutual information and $\chi^2$
-and trained a topic model on all of their verses. The rankings showed that these scores measure how
-strongly a token is tied to a corpus, not whether it is more or less common there, so they only make
-sense when read alongside how often each token occurs in each corpus. They also showed that some of the
+and trained a topic model on all of their verses. The rankings showed that a high score only means a
+token's frequency differs between a corpus and the others; the token may be much rarer in that corpus
+rather than more common, so each ranking has to be read with the verse rates (the percentage of each
+corpus's verses that contain the token). They also showed that some of the
 largest differences come from the English translations rather than from the original texts. The topic
 model gave a broader view of the themes the corpora share, but it was sensitive to how it was trained,
 and its topics only became meaningful once I read the verses behind them.

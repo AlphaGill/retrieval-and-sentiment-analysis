@@ -12,8 +12,7 @@ For each class $c$, precision is $P_c = TP_c/(TP_c+FP_c)$, recall $R_c = TP_c/(T
 $F1_c = 2P_cR_c/(P_c+R_c)$, where $TP_c$ counts sentences of class $c$ predicted as $c$, $FP_c$ sentences
 of another class predicted as $c$, and $FN_c$ sentences of class $c$ predicted as another class; a 0/0
 ratio counts as 0. \emph{Macro-F1}, the main score, is the unweighted mean of $F1_c$ over the three
-classes, so each class counts equally despite the imbalance (macro precision and recall are defined
-the same way). The \emph{gap} of a system is its training macro-F1 minus its dev macro-F1; a large gap
+classes, so each class counts equally despite the imbalance. The \emph{gap} of a system is its training macro-F1 minus its dev macro-F1; a large gap
 indicates overfitting.
 
 \textbf{Baseline.} The baseline is a bag-of-words SVM. It removes punctuation, lower-cases the text and
