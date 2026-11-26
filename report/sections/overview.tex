@@ -1,35 +1,34 @@
-This report describes three experiments. All of their results are produced by one Python script,
-\texttt{code.py}, which reads its inputs from \texttt{data/} (\texttt{python code.py [1|2|3]} runs a single
-part). I wrote it as plain, commented functions so that every formula can be checked against the
-definitions given here. Libraries are used only for the $t$-test and sparse matrices (SciPy 1.18.1), for
-LDA (gensim 4.4.0) and for the classifiers (scikit-learn 1.9.1, PyTorch 2.15.0, HuggingFace
-\texttt{transformers} 5.23.0). The IR measures, MI, $\chi^2$, the baseline's bag-of-words features and all
-classification metrics are my own code, and random seeds are fixed throughout (data split, LDA, SVM and
-fine-tuning).
+This report describes three pieces of work on evaluating and analysing text: measuring how well six
+retrieval systems answer a set of queries, comparing three religious corpora, and building a classifier
+that labels the sentiment of short review sentences. All of the work is implemented in a single Python
+script that produces every result reported here.
 
-I first evaluated six retrieval systems on ten queries with P@10, R@50, r-precision, AP and
-nDCG@10/20 (\texttt{ir\_eval.csv}), and tested whether the best system on each measure is significantly
-better than the runner-up. I then compared three religious corpora, the Old Testament (OT), the New
-Testament (NT) and the Quran, at two levels: individual tokens, ranked by mutual information (MI) and
-$\chi^2$, and broader themes, using one 20-topic LDA model over all verses. Finally, I built a
-three-way sentiment classifier for DynaSent sentences. Starting from a bag-of-words SVM baseline, I
-tried a sequence of classical improvements on a development split and then fine-tuned
-\texttt{roberta-base}, which raised macro-F1 from 0.468 to 0.720 on dev and from 0.472 to 0.727 on test
-(\texttt{classification.csv}).
+For the retrieval evaluation, I implemented the standard ranking measures (precision, recall,
+R-precision, average precision and nDCG) and used paired $t$-tests to decide whether the best system on
+each measure is genuinely better than the runner-up. The main lesson was that a higher average score
+does not by itself make a system better. With only ten queries, one query on which a system fails
+completely can open a large gap in the mean, and the test is right not to trust it.
 
-A few lessons run through all three experiments. A larger mean difference is not the same as a
-significant one: the 0.10 AP gap between the two best retrieval systems is not significant because most
-of it comes from a single query. MI and $\chi^2$ measure how \emph{strongly} a token is associated with
-a corpus but not in which direction, so with unbalanced corpora the top of a ranking can be dominated
-by words the target corpus lacks, and several seemingly meaningful words turned out to be translation
-artefacts (e.g.\ the inserted ``(Muhammad)''). LDA was very sensitive to the optimiser: gensim's default
-online updates gave all three corpora the same generic top topic, while batch training gave distinct,
-corpus-specific topics, and the topic labels only became trustworthy after reading the verses behind
-them. On DynaSent, which was partly written by crowdworkers to fool models, every regularised
-bag-of-words model I tried plateaued at 0.53--0.56 macro-F1, whereas a pretrained encoder that models
-word order and context brought a much larger gain.
+To compare the Old Testament, the New Testament and the Quran, I ranked words by mutual information and
+$\chi^2$ and trained a topic model on all of their verses. The word rankings showed that these scores
+measure how strongly a word is tied to a corpus, not whether it is more or less common there, so they
+only make sense when read alongside how often each word actually occurs. They also showed that some of
+the clearest differences come from the English translations rather than from the original texts. The
+topic model gave a broader view of the themes the corpora share, but it was sensitive to how it was
+trained, and its topics only became meaningful once I read the verses behind them.
 
-The main challenges were finding LDA settings that give interpretable topics (I compared c\_v coherence
-and read the topics and their verses for several configurations) and keeping every classification
-decision on the train/dev split, so that all hyperparameters, including the number of fine-tuning
-epochs, were fixed before the test set was used. All parts were completed.
+For sentiment classification, I started from a bag-of-words SVM and tried a series of changes to the
+features, the regularisation and the classifier, comparing each on a held-out development split. These
+changes helped, but only up to a point: words counted in isolation cannot capture sarcasm, negation or
+sentiment that depends on context, all of which are common in this dataset. Fine-tuning a pretrained
+language model, which reads each word in its context, gave a much larger improvement, and the gain held
+on the test data.
+
+The hardest part of the text analysis was turning the topic model into something interpretable.
+Different training settings produced quite different topics, so I compared several of them and judged
+each by reading the verses it grouped together rather than by its top words alone. In the
+classification work, the difficulty was knowing which differences to believe. Training the language
+model twice with identical settings gave slightly different scores, so before drawing conclusions I had
+to check that the gaps between systems were larger than this run-to-run variation, and I read the
+remaining errors to see how many were genuine mistakes and how many came from labels that are
+themselves debatable.
