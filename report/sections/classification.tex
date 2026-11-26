@@ -75,35 +75,39 @@ the test set was used once.}
 sarcasm and world knowledge that word counts cannot capture (error~1). The classical systems A--F
 (Table~\ref{tab:dev}) tackle the first two in turn; the third motivates the improved system below. For each of them I chose the regularisation parameter $C$ on the dev split from three values a factor of 10 apart.
 
-Stronger regularisation helped most. Replacing the baseline's SVM with a more strongly regularised
-linear SVM (A, scikit-learn's \texttt{LinearSVC}) or with logistic regression (B), on the same word
-counts, lowered the training score and raised the dev score, narrowing A's gap from 0.532 to 0.340. Both
-fix error~3.
+Stronger regularisation helped most. System A is a linear SVM with $C=0.1$ (scikit-learn's
+\texttt{LinearSVC}, one-vs-rest) and system B is L2-regularised multinomial logistic regression with
+$C=1$, both on the baseline's unigram counts. Both lowered the training score and raised the dev score,
+narrowing A's gap from 0.532 to 0.340, and both fix error~3.
 
-Better features helped next. System C keeps ``!'' and ``?'' as tokens, rewrites ``n't'' as ``not'', and
-represents each sentence by tf-idf weights of single tokens and pairs of adjacent tokens, so that ``not
-happy'' and ``is poor'' become features. The weight of a term $t$ (one such feature) in a sentence is
-$(1+\ln tf)\cdot idf(t)$, where $tf$ is the count of $t$ in the sentence and
-$idf(t)=\ln\frac{1+N}{1+df(t)}+1$, with $N$ the number of training sentences and $df(t)$ the number that
-contain $t$; each sentence vector is then scaled to unit length (scikit-learn's
-\texttt{TfidfVectorizer}). With logistic regression, C reaches 0.550. Its training score is still 1.000,
-so this gain comes from the features rather than from less overfitting, and C also labels the sarcastic
-error~1 correctly. The chosen $C$ was the largest value tried, so a larger one might do slightly better.
+Better features helped next. System C is logistic regression with $C=10$ on sublinear, L2-normalised
+tf-idf features of unigrams and bigrams, using a new tokeniser that keeps ``!'' and ``?'' as tokens and
+splits ``n't'' into ``not''; the bigrams turn phrases such as ``not happy'' and ``is poor'' into
+features. The weight of a term $t$ (a unigram or bigram) in a sentence is $(1+\ln tf)\cdot idf(t)$,
+where $tf$ is the count of $t$ in the sentence and $idf(t)=\ln\frac{1+N}{1+df(t)}+1$, with $N$ the number
+of training sentences and $df(t)$ the number that contain $t$; each sentence vector is then scaled to
+unit length (scikit-learn's \texttt{TfidfVectorizer}). C reaches 0.550. Its training score is still
+1.000, so this gain comes from the features rather than from less overfitting, and C also labels the
+sarcastic error~1 correctly. The chosen $C$ was the largest value tried, so a larger one might do
+slightly better.
 
-C still labels many negative sentences neutral, because neutral is the majority class. System D
-therefore weights each class $c$ by $N/(3N_c)$, where $N_c$ is the number of training sentences in
-class $c$, so that errors on the rarer negative class cost more (scikit-learn's balanced class weights).
-This trades a little neutral F1 for a larger gain in negative F1, and D is the best classical system
-(0.556).
+C still labels many negative sentences neutral, because neutral is the majority class. System D is C
+with balanced class weights: each class $c$ is weighted by $N/(3N_c)$, where $N_c$ is the number of
+training sentences in class $c$, so that errors on the rarer negative class cost more. This trades a
+little neutral F1 for a larger gain in negative F1, and D is the best classical system (0.556).
 
-Two further changes to D did not help. System E prefixes the three tokens after a negator (\emph{not},
-\emph{no}, \emph{never}, \dots) with \texttt{NOT\_} to target error~2. It fixes error~2 and helps the
-negative class slightly, but hurts the neutral class more, probably because D's token pairs already
-capture short negations such as ``not happy'', while a fixed three-token window often runs past the end
-of the negation. System F keeps only the features of D with the highest MI on the training split, using
-the MI of Section~\ref{sec:tokens} with each class against the other two. Dev macro-F1 rose steadily as
-more features were kept, and even the best of the five sizes tried (40{,}000 features) stayed below D,
-which indicates that the low-MI features still carry useful information.
+Two further changes to D did not help. System E adds negation marking to D: the three tokens after a
+negator (\emph{not}, \emph{no}, \emph{never}, \dots) get a \texttt{NOT\_} prefix, so that \emph{happy}
+after \emph{not} becomes the separate feature \texttt{NOT\_happy}, and a ``!'' or ``?'' ends the marking
+early. Aimed at error~2, it fixes that error
+and helps the negative class slightly, but it hurts the
+neutral class more, probably because D's bigrams already capture short negations such as ``not happy'',
+while a fixed three-token window often runs past the end of the negation. System F adds MI feature
+selection to D: each feature's MI is computed on the training split with the formula of
+Section~\ref{sec:tokens}, once for each class against the other two, its score is the highest of the
+three, and only the highest-scoring features are kept. Dev macro-F1 rose steadily as more features were
+kept, and even the best of the five sizes tried (40{,}000 features) stayed below D, which indicates that
+the low-MI features still carry useful information.
 
 \textbf{Improved system.} All six classical systems stay between 0.525 and 0.556. DynaSent was built
 partly from sentences that crowdworkers wrote to fool sentiment models, so sentiment is often
