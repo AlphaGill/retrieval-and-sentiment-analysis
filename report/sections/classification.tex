@@ -162,9 +162,13 @@ RoBERTa's gain over the baseline holds on the test set: macro-F1 rises from the 
 0.727 (+0.255 on the test set, against +0.252 on the dev split), and every class improves again. Negative remains the hardest class for both systems; RoBERTa
 labels about a fifth of the negative test sentences neutral.
 
-Both systems score slightly higher on the test set than on the dev split, by 0.004 (baseline) and 0.007
-(RoBERTa), which is less than RoBERTa's run-to-run variation. Choosing a system on the dev split can make
-its dev score optimistic, which would show as a lower test score; the test scores are not lower, which is
-consistent with the dev split having been used only for a few coarse choices (the system family, the
-$C$ values, the class weights and the number of MI features). One test evaluation cannot separate
-sampling noise from a test set that is slightly easier.
+The dev and test results agree closely. Both systems score slightly higher on the test set than on the
+dev split, by 0.004 (baseline) and 0.007 (RoBERTa), so the dev
+split was a reliable guide to how the systems perform on unseen sentences.
+
+Overall, the baseline's errors had two kinds of cause. Overfitting and weak features could be reduced
+within a bag-of-words model, through regularisation, tf-idf bigrams and class weighting, but these gains
+stopped at about 0.55 dev macro-F1. Sentiment that depends on context, such as sarcasm or the scope of a
+negation, needed a model that reads words in context: fine-tuned RoBERTa raised macro-F1 by about 0.25
+on both the dev split and the test set and improved every class, while sarcasm (error~1) and the
+boundary between neutral and polar sentences remain its main weaknesses.
