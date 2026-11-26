@@ -153,11 +153,13 @@ lie on the boundary between neutral and the two polar classes, mostly positive o
 labelled neutral. The rest confuse positive and negative, often through implicit sentiment that needs
 world knowledge (``They have a huge line here and two counters open'', gold negative, predicted
 positive) or labels that look debatable (``He got all new tires, but the next day one popped'', gold
-positive, predicted negative). Each label is the majority vote of five annotators, so some disagreement
-is inherent.
+positive, predicted negative). Reading the second example
+made me question whether its gold label should be positive at all: the sentence reports a tire failing
+the day after it was replaced, and RoBERTa's negative reading is at least as defensible, so not every
+remaining error is a mistake by the model.
 
-The gain holds on the test set: macro-F1 rises from 0.472 to 0.727 (+0.255, against +0.252 on the dev
-split), and every class improves again. Negative remains the hardest class for both systems; RoBERTa
+RoBERTa's gain over the baseline holds on the test set: macro-F1 rises from the baseline's 0.472 to
+0.727 (+0.255 on the test set, against +0.252 on the dev split), and every class improves again. Negative remains the hardest class for both systems; RoBERTa
 labels about a fifth of the negative test sentences neutral.
 
 Both systems score slightly higher on the test set than on the dev split, by 0.004 (baseline) and 0.007
