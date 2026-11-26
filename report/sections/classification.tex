@@ -27,8 +27,8 @@ vocabulary words, so almost every entry of the matrix is zero. A linear-kernel S
 every training sentence correctly and the more likely it is to overfit, so $C=1000$ means almost no
 regularisation.
 
-The baseline memorises the training split: its macro-F1 is 1.000 on the training split but 0.468 on the
-dev split. Negative is its weakest class, and its errors run in all directions: it often labels positive
+The baseline memorises the training split: its macro-F1 is 1.000 on the training split but 0.468 on the dev split, and
+negative is its weakest class (Table~\ref{tab:final}). Its errors run in all directions: it often labels positive
 and neutral sentences negative, and positive sentences neutral. Three dev errors illustrate three
 different causes.
 \begin{enumerate}[beginpenalty=10000]
