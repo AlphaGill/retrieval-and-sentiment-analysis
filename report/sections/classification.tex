@@ -166,9 +166,10 @@ The dev and test results agree closely. Both systems score slightly higher on th
 dev split, by 0.004 (baseline) and 0.007 (RoBERTa), so the dev
 split was a reliable guide to how the systems perform on unseen sentences.
 
-Overall, the baseline's errors had two kinds of cause. Overfitting and weak features could be reduced
-within a bag-of-words model, through regularisation, tf-idf bigrams and class weighting, but these gains
-stopped at about 0.55 dev macro-F1. Sentiment that depends on context, such as sarcasm or the scope of a
-negation, needed a model that reads words in context: fine-tuned RoBERTa raised macro-F1 by about 0.25
-on both the dev split and the test set and improved every class, while sarcasm (error~1) and the
-boundary between neutral and polar sentences remain its main weaknesses.
+Overall, the baseline's errors had three causes: overfitting (error~3), features that cannot represent
+negation or emphasis (error~2), and sentiment that depends on context, such as sarcasm (error~1). The
+first two could be reduced within a bag-of-words model, through regularisation, tf-idf bigrams and
+class weighting, but these gains stopped at about 0.55 dev macro-F1. Fine-tuned RoBERTa, which reads
+each word in the context of the whole sentence, raised macro-F1 by about 0.25 on both the dev split and
+the test set and improved every class, while sarcasm (error~1) and the boundary between neutral and
+polar sentences remain its main weaknesses.
