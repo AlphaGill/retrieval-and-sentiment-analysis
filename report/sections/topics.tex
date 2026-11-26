@@ -21,8 +21,7 @@ I used 30 passes and up to 400 inference iterations per verse, against gensim's 
 chose batch training over gensim's default online training (an update after every chunk of 2{,}000
 verses) by training both with all other settings equal. I compared them by c\_v coherence, which
 measures how strongly a topic's top tokens co-occur in the verses (higher means more coherent topics).
-Online training gave all three corpora the same top topic (\emph{lord, people, israel, land, moses};
-averages 0.126--0.146) and a c\_v of 0.378. Batch training gave each corpus a different top topic (T9
+Online training gave all three corpora the same top topic and a c\_v of 0.378. Batch training gave each corpus a different top topic (T9
 for the NT, T2 for the OT and T7 for the Quran) and a c\_v of 0.388, so no tie-break between corpora was
 needed. I labelled each topic from its top-10 tokens and from reading the 5 verses with the highest
 probability for it overall and the 3 highest within each corpus. Table~\ref{tab:topics} lists the three
