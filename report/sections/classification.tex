@@ -15,16 +15,17 @@ classes, so each class counts equally despite the imbalance. The \emph{gap} of a
 macro-F1 minus its dev macro-F1; a large gap indicates overfitting.
 
 \textbf{Baseline.} The baseline is a bag-of-words SVM. It removes punctuation, lower-cases the text and
-splits it on whitespace. Removing punctuation makes ``good'', ``good,'' and ``good!'' one feature, which
-shrinks the vocabulary and gives each feature more training examples; the cost is that ``!'' and ``?''
-are lost. Each sentence becomes a vector of word counts over the training-split vocabulary, plus one
+splits it on whitespace. Removing punctuation turns ``good'', ``good,'' and ``good!'' into the same feature, so the classifier
+learns one weight for \emph{good} from every training sentence that contains it, instead of a separate
+weight for each punctuated form; the cost is that ``!'' and ``?'', which can carry sentiment, are lost. Each sentence becomes a vector of word counts over the training-split vocabulary, plus one
 feature that counts out-of-vocabulary words. The counts are accumulated in a dictionary-of-keys sparse
 matrix (SciPy's \texttt{dok\_matrix}), which is cheap to update one count at a time, and then converted
 to compressed sparse row format (\texttt{tocsr}), which stores only the non-zero values row by row and
 is the format the SVM computes with efficiently. A sentence contains only a few of the thousands of
 vocabulary words, so almost every entry of the matrix is zero. A linear-kernel SVM (scikit-learn's
-\texttt{SVC}) is trained on these vectors with $C=1000$. $C$ weights the penalty for training errors
-against the width of the margin, so $C=1000$ means almost no regularisation.
+\texttt{SVC}) is trained on these vectors with $C=1000$. $C$ controls the regularisation: the larger $C$ is, the harder the SVM tries to classify
+every training sentence correctly and the more likely it is to overfit, so $C=1000$ means almost no
+regularisation.
 
 The baseline memorises the training split: its macro-F1 is 1.000 on the training split but 0.468 on the
 dev split. Negative is its weakest class, and its errors run in all directions: it often labels positive
@@ -71,8 +72,7 @@ the test set was used once.}
 
 \textbf{Classical systems.} The three errors point to two problems: the baseline overfits (error~3), and
 its features cannot represent negation or emphasis (error~2). The classical systems A--F
-(Table~\ref{tab:dev}) tackle these in turn. For each of them I chose the regularisation strength $C$ on
-the dev split from three values a factor of 10 apart.
+(Table~\ref{tab:dev}) tackle these in turn. For each of them I chose the regularisation parameter $C$ on the dev split from three values a factor of 10 apart.
 
 Stronger regularisation helped most. Replacing the baseline's SVM with a more strongly regularised
 linear SVM (A, scikit-learn's \texttt{LinearSVC}) or with logistic regression (B), on the same word
