@@ -3,8 +3,7 @@ fixed seed (0) and split them into a \emph{training split} of 6{,}400 sentences 
 (\emph{dev split}) of 1{,}600. The labels are unbalanced: 49.2\% neutral, 29.7\% positive and 21.1\%
 negative. Everything learned or chosen (vocabularies, IDF weights, MI scores, hyperparameters, the
 number of epochs and the final system) comes from these two splits, and I compared all systems on the
-same 1{,}600 dev sentences. I used the \emph{test set} (1{,}500 sentences, sharing no ID or text with the
-8{,}000) once, at the end. I used no sentiment lexicon and no other labelled dataset; the only external
+same 1{,}600 dev sentences. I used the \emph{test set} once, at the end. I used no sentiment lexicon and no other labelled dataset; the only external
 resource is the pretrained model described below.
 
 For each class $c$, precision is $P_c = TP_c/(TP_c+FP_c)$, recall $R_c = TP_c/(TP_c+FN_c)$ and
