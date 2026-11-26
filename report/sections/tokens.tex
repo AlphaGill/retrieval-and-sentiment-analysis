@@ -5,12 +5,14 @@ I split the text into runs of letters and digits, which removes punctuation and 
 hyphenated words. I case-folded it, so that a capitalised word at the start of a sentence becomes the
 same token as its lower-case form. I removed the tokens in a standard English stopword list (570
 function words such as \emph{the} and \emph{and}), because they occur in every corpus and carry no
-information about any one of them. Case folding also merges the OT's ``LORD'' (the translation's
-rendering of the divine name, in 5{,}002 OT verses) with ``Lord''. I did not stem the tokens. Stemming
-helps retrieval by matching different forms of a word, but this analysis describes the corpora, so each
-ranked token must be a readable word: a Porter stemmer reduces \emph{revelations} to \emph{revel} and
-\emph{disciples} to \emph{discipl}. The cost is that inflected forms such as \emph{king} and
-\emph{kings} are counted separately.
+information about any one of them. Case folding also merges the OT's ``LORD'' (in 5{,}002 OT
+verses) with ``Lord''. I did not stem the tokens, for two reasons. First, the rankings and
+topics are read as words, and stemmed forms are hard to read: a Porter stemmer reduces
+\emph{disciples} to \emph{discipl} and \emph{guidance} to \emph{guidanc}. Second, the corpora should
+be compared as they were translated, so words that the translations use differently stay distinct:
+stemming would merge \emph{believers} and \emph{believe} into \emph{believ}, and turn
+\emph{revelations} into \emph{revel}, a different English word. The cost is that inflected forms such
+as \emph{king} and \emph{kings} are counted separately.
 
 For each target corpus, the other two corpora together form the \emph{non-target class}. Each token gets
 a $2\times2$ table of verse counts $N_{ab}$, where $a=1$ if the verse contains the token and $a=0$
