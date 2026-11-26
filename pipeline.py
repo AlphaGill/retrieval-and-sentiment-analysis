@@ -489,7 +489,6 @@ def write_corpus_statistics(path, names, texts, doc_tokens, stopwords):
     quran_muhammad = 0
     quran_muhammad_gloss = 0
     allah = 0
-    gloss = {"Quran": 0, "Bible": 0}
     for name, text, tokens in zip(names, texts, doc_tokens):
         if name == "OT" and re.search(r"\bLORD\b", text):
             ot_lord += 1
@@ -499,15 +498,9 @@ def write_corpus_statistics(path, names, texts, doc_tokens, stopwords):
                 quran_muhammad += 1
                 if "(Muhammad)" in text:
                     quran_muhammad_gloss += 1
-        if "(" in text:   # a parenthetical gloss added by the translator
-            gloss["Quran" if name == "Quran" else "Bible"] += 1
-    n_quran = names.count("Quran")
-    n_bible = len(names) - n_quran
     lines.append(f"OT verses containing 'LORD': {ot_lord}")
     lines.append(f"Quran verses containing the token muhammad: {quran_muhammad}, "
                  f"of which with '(Muhammad)': {quran_muhammad_gloss}")
-    lines.append(f"verses with a parenthetical gloss: Quran {100 * gloss['Quran'] / n_quran:.1f}%, "
-                 f"OT and NT {100 * gloss['Bible'] / n_bible:.1f}%")
     lines.append(f"occurrences of 'Allah' in the Quran: {allah}")
 
     with open(path, "w") as f:
