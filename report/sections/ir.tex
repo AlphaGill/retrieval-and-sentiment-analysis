@@ -17,39 +17,35 @@ that is never retrieved contributes 0.
 For each measure, I compared the best and the second-best system (by mean over the 10 queries) with a
 paired two-tailed $t$-test at $\alpha=0.05$ over the 10 per-query scores (SciPy's \texttt{ttest\_rel}).
 Pairing removes differences in query difficulty, because both systems answer the same queries. The test
-weighs the mean of the per-query differences against how much those differences vary, measured by their
-standard deviation $s$, so a mean gap is significant only if the per-query differences are consistent
-(Table~\ref{tab:ir}).
+weighs the mean of the per-query differences against how much those differences vary, so a gap is
+significant only if it appears consistently across queries (Table~\ref{tab:ir}).
 
 \begin{table}[!htb]
 \centering
 \scriptsize\setlength{\tabcolsep}{2.5pt}
 \input{tables/ir}
 \caption{Best and second-best system (S1--S6) for each measure, ranked by the mean over the 10 queries
-(mean in brackets), with the paired two-tailed $t$-test on the 10 per-query scores ($\alpha=0.05$).}
+(mean in brackets), with the paired two-tailed $t$-test on the 10 per-query scores ($\alpha=0.05$).
+$t$: paired $t$ statistic (mean of the per-query differences divided by its standard error); $p$:
+two-tailed p-value.}
 \label{tab:ir}
 \end{table}
 
-System~3 has the highest mean on five of the six measures; System~2 has the highest P@10 (0.510 against
-S3's 0.500).
+System~3 has the highest mean on five of the six measures, and System~2 has the highest P@10. S3 is
+significantly better than the second-best system on R@50, nDCG@10 and nDCG@20, but not on P@10,
+r-precision or AP.
 
-S3's lead is significant on R@50, nDCG@10 and nDCG@20, where its per-query gains are consistent. On
-R@50, S3 beats S2 on 7 queries, loses on 1 and ties on 2, with a mean gap of 0.152 and gains of up to
-0.334 ($p=0.010$). On nDCG@10 and nDCG@20 the mean gaps are smaller (0.048 and 0.084), but S3 is ahead on
-6 and 9 queries and the differences vary little ($s=0.055$ and $0.066$), giving $p=0.020$ and
-$p=0.003$.
+Whether a gap is significant depends less on its size than on how consistently it appears across the
+10 queries: a small gap that appears on almost every query is significant, while a gap produced by a
+few queries is not. The three significant measures are of the first kind. S3 is ahead of S2 on 7 of
+the 10 queries for R@50, on 6 for nDCG@10 and on 9 for nDCG@20, and behind on at most 2. On P@10 the
+two systems tie on 6 queries and each wins 2, so there is no consistent difference ($p=0.726$).
+r-precision is a borderline case ($p=0.068$): S3 is better on 5 queries and worse on 1, but the
+4 ties leave too few differences to reach significance.
 
-The other three measures are not significant, each for a different reason. On P@10, S2 and S3 tie on 6
-queries and differ by one or two documents in the top 10 on the other 4 ($p=0.726$). On r-precision,
-S3 is better on 5 queries, worse on 1 and tied on 4; its mean gap of 0.076 comes with $s=0.116$
-($p=0.068$). AP has the largest mean gap that is not significant: S3 (0.536) leads S1 (0.432) by 0.104,
-yet $p=0.180$. Query 5 contributes 69\% of that gap (S1 scores 0.000 and S3 0.712). Over the other nine
-queries the mean gap is only 0.036 and S1 wins two of them, so the differences vary widely ($s=0.226$).
-
-S3 is therefore significantly better than the second-best system at retrieving relevant documents
-within the top 50 (R@50) and at ranking highly relevant documents early (nDCG), but not on P@10,
-r-precision or AP. The AP result shows that a larger mean gap does not imply significance: the AP gap
-(0.104) is twice the nDCG@10 gap (0.048), but its per-query differences vary four times as much
-($s=0.226$ against $0.055$). With only 10 queries the test has low power, so ``not significant''
-here means that these 10 queries cannot separate the two systems, not that the systems are equally
-good.
+AP shows the second kind of gap. S3's mean AP (0.536) is 0.104 higher than S1's (0.432), more than
+twice its nDCG@10 lead (0.048), yet $p=0.180$. Query 5 alone contributes 69\% of the gap (S1 scores
+0.000 and S3 0.712); on the other nine queries the two systems are close and S1 is better on two.
+A gap that rests on one query is not consistent, so it is not significant. For all three non-significant measures,
+``not significant'' means that these 10 queries cannot separate the two systems, not that the systems
+are equally good.
