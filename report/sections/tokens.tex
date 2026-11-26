@@ -15,8 +15,7 @@ ranked token must be a readable word: a Porter stemmer reduces \emph{revelations
 For each target corpus, the other two corpora together form the \emph{non-target class}. Each token gets
 a $2\times2$ table of verse counts $N_{ab}$, where $a=1$ if the verse contains the token and $a=0$
 otherwise, and $b=1$ if the verse is in the target corpus and $b=0$ if it is in the non-target class.
-For example, $N_{11}$ counts target verses that contain the token and $N_{10}$ non-target verses that
-contain it. With row totals $N_{a\cdot}=N_{a1}+N_{a0}$, column totals $N_{\cdot b}=N_{1b}+N_{0b}$ and
+With row totals $N_{a\cdot}=N_{a1}+N_{a0}$, column totals $N_{\cdot b}=N_{1b}+N_{0b}$ and
 $N=33{,}494$ verses, the two scores are
 \begin{gather*}
 \mathrm{MI} = \sum_{a,b\in\{0,1\}} \frac{N_{ab}}{N}\log_2\frac{N\,N_{ab}}{N_{a\cdot}\,N_{\cdot b}}, \\

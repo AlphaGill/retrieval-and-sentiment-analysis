@@ -1,5 +1,4 @@
-The last part of the work is a classifier that labels each DynaSent sentence (a short sentence, mostly
-from Yelp reviews) as positive, negative or neutral. I shuffled the 8{,}000 labelled sentences with a
+The last part of the work is a classifier that labels each DynaSent sentence as positive, negative or neutral. I shuffled the 8{,}000 labelled sentences with a
 fixed seed (0) and split them into a \emph{training split} of 6{,}400 sentences and a development split
 (\emph{dev split}) of 1{,}600. The labels are unbalanced: 49.2\% neutral, 29.7\% positive and 21.1\%
 negative. Everything learned or chosen (vocabularies, IDF weights, MI scores, hyperparameters, the
@@ -136,11 +135,15 @@ differences between settings. Instead I used standard values for fine-tuning BER
 sentence classification: learning rate $2\times10^{-5}$, weight decay 0.01, batch size 32, a linear
 warm-up over the first 10\% of the 600 training steps followed by linear decay, and 3 epochs, fixed in
 advance. Sentences are truncated to 128 subword tokens, which affects 3 of the 6{,}400 training
-sentences. I kept the model after the final epoch. Dev macro-F1 after epochs 1, 2 and 3 is 0.693, 0.713
+sentences. Dev macro-F1 after epochs 1, 2 and 3 is 0.693, 0.713
 and 0.720; the gain per epoch shrinks from 0.020 to 0.007, which indicates that training was close to
-converging by epoch 3. GPU training is not bit-for-bit deterministic: four runs with identical settings
-gave dev macro-F1 of 0.720 (the run kept), 0.721, 0.731 and 0.733. This spread of 0.013 is small against
-the difference of 0.164 between RoBERTa (0.720) and the best classical system, D (0.556).
+converging by epoch 3. Training is not bit-for-bit reproducible, even with every random seed fixed. The GPU adds
+floating-point numbers in parallel and does not always combine them in the same order, and PyTorch
+cannot enforce a fixed order on the GPU the model was trained on; the resulting differences in the last digits grow over the
+600 training steps until a few dev sentences are labelled differently. Four runs with identical
+settings gave dev macro-F1 of 0.720 (the run kept), 0.721, 0.731 and 0.733. I did not pursue this
+variation further: its spread of 0.013 is small against the difference of 0.164 between RoBERTa (0.720)
+and the best classical system, D (0.556), so it cannot change which system is better.
 
 \textbf{Results.} RoBERTa improves on the baseline in every class (Table~\ref{tab:final}). On the dev
 split, macro-F1 rises by 0.252 (0.468 to 0.720). Positive F1 rises by 0.273, negative F1 by 0.303 (with

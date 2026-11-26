@@ -15,15 +15,11 @@ sorted by grade. P@$k$, R@$k$, r-precision and AP therefore count every judged d
 that is never retrieved contributes 0.
 
 For each measure, I compared the best and the second-best system (by mean over the 10 queries) with a
-paired two-tailed $t$-test at $\alpha=0.05$ (SciPy's \texttt{ttest\_rel}). With $x_q$ the score of the
-best system minus that of the second-best system on query $q$, $\bar{x}$ and $s$ the mean and standard
-deviation of the $x_q$, and $n=10$ queries,
-\[
-t = \frac{\bar{x}}{s/\sqrt{n}}, \qquad n-1 = 9 \text{ degrees of freedom.}
-\]
-Pairing removes differences in query difficulty, because both systems answer the same queries. The
-formula also shows what decides significance: a mean gap $\bar{x}$ counts only relative to how much the
-per-query differences vary ($s$). Table~\ref{tab:ir} gives the results.
+paired two-tailed $t$-test at $\alpha=0.05$ over the 10 per-query scores (SciPy's \texttt{ttest\_rel}).
+Pairing removes differences in query difficulty, because both systems answer the same queries. The test
+weighs the mean of the per-query differences against how much those differences vary, measured by their
+standard deviation $s$, so a mean gap is significant only if the per-query differences are consistent
+(Table~\ref{tab:ir}).
 
 \begin{table}[!htb]
 \centering
@@ -54,6 +50,6 @@ S3 is therefore significantly better than the second-best system at retrieving r
 within the top 50 (R@50) and at ranking highly relevant documents early (nDCG), but not on P@10,
 r-precision or AP. The AP result shows that a larger mean gap does not imply significance: the AP gap
 (0.104) is twice the nDCG@10 gap (0.048), but its per-query differences vary four times as much
-($s=0.226$ against $0.055$). With 9 degrees of freedom the test has low power, so ``not significant''
+($s=0.226$ against $0.055$). With only 10 queries the test has low power, so ``not significant''
 here means that these 10 queries cannot separate the two systems, not that the systems are equally
 good.
