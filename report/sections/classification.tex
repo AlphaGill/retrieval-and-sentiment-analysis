@@ -76,8 +76,8 @@ behaves the same way (training 0.918, dev 0.525). Both fix error~3.
 
 Better features raise dev macro-F1 further. System C uses a new tokeniser that keeps ``!'' and
 ``?'' as tokens and rewrites ``n't'' as ``not'', and it represents each sentence by tf-idf weights of
-unigrams and bigrams, so that ``not happy'' and ``is poor'' become features. The weight of term $t$ in
-a sentence is $(1+\ln tf)\cdot idf(t)$, where $tf$ is the count of $t$ in the sentence and
+unigrams and bigrams, so that ``not happy'' and ``is poor'' become features. The weight of a term $t$ (one such feature: a single token or a pair of adjacent
+tokens) in a sentence is $(1+\ln tf)\cdot idf(t)$, where $tf$ is the count of $t$ in the sentence and
 $idf(t)=\ln\frac{1+N}{1+df(t)}+1$, with $N$ the number of training sentences and $df(t)$ the number that
 contain $t$; each sentence vector is then scaled to unit length (scikit-learn's
 \texttt{TfidfVectorizer}). With logistic regression at $C=10$ (chosen from 0.1, 1 and 10) it reaches 0.550, 0.016 above A. $C=10$ is the largest candidate, so a larger value might do slightly better;
