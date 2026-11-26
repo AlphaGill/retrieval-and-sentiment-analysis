@@ -14,8 +14,8 @@ classes, so each class counts equally despite the imbalance. The \emph{gap} of a
 indicates overfitting.
 
 \textbf{Baseline.} The baseline is a bag-of-words SVM. It removes punctuation, lower-cases the text and
-splits it on whitespace. Removing punctuation makes \emph{good}, \emph{good,} and \emph{good!} one
-feature, which reduces the training vocabulary from 12{,}899 lower-cased whitespace-separated types to
+splits it on whitespace. Removing punctuation makes ``good'', ``good,'' and ``good!''
+one feature, which reduces the training vocabulary from 12{,}899 lower-cased whitespace-separated types to
 8{,}817 and gives each feature more training examples; the cost is that ``!'' and ``?'' are lost. Each
 sentence becomes a vector of word counts over the training-split vocabulary, plus one feature that
 counts out-of-vocabulary words. The counts are accumulated in a dictionary-of-keys sparse matrix
