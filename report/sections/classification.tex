@@ -70,9 +70,10 @@ the test set was used once.}
 \label{tab:final}
 \end{table*}
 
-\textbf{Classical systems.} The three errors point to two problems: the baseline overfits (error~3), and
-its features cannot represent negation or emphasis (error~2). The classical systems A--F
-(Table~\ref{tab:dev}) tackle these in turn. For each of them I chose the regularisation parameter $C$ on the dev split from three values a factor of 10 apart.
+\textbf{Classical systems.} The three errors point to three problems: the baseline overfits
+(error~3), its features cannot represent negation or emphasis (error~2), and some sentiment depends on
+sarcasm and world knowledge that word counts cannot capture (error~1). The classical systems A--F
+(Table~\ref{tab:dev}) tackle the first two in turn; the third motivates the improved system below. For each of them I chose the regularisation parameter $C$ on the dev split from three values a factor of 10 apart.
 
 Stronger regularisation helped most. Replacing the baseline's SVM with a more strongly regularised
 linear SVM (A, scikit-learn's \texttt{LinearSVC}) or with logistic regression (B), on the same word
