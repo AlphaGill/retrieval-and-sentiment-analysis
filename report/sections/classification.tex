@@ -86,7 +86,7 @@ splits ``n't'' into ``not''; the bigrams turn phrases such as ``not happy'' and 
 features. The weight of a term $t$ (a unigram or bigram) in a sentence is $(1+\ln tf)\cdot idf(t)$,
 where $tf$ is the count of $t$ in the sentence and $idf(t)=\ln\frac{1+N}{1+df(t)}+1$, with $N$ the number
 of training sentences and $df(t)$ the number that contain $t$; each sentence vector is then scaled to
-unit length (scikit-learn's \texttt{TfidfVectorizer}). C reaches 0.550. Its training score is still
+unit length (scikit-learn's \texttt{TfidfVectorizer}). C reaches a dev macro-F1 of 0.550. Its training score is still
 1.000, so this gain comes from the features rather than from less overfitting, and C also labels the
 sarcastic error~1 correctly. The chosen $C$ was the largest value tried, so a larger one might do
 slightly better.
@@ -94,7 +94,7 @@ slightly better.
 C still labels many negative sentences neutral, because neutral is the majority class. System D is C
 with balanced class weights: each class $c$ is weighted by $N/(3N_c)$, where $N_c$ is the number of
 training sentences in class $c$, so that errors on the rarer negative class cost more. This trades a
-little neutral F1 for a larger gain in negative F1, and D is the best classical system (0.556).
+little neutral F1 for a larger gain in negative F1, and D is the best classical system (dev macro-F1 0.556).
 
 Two further changes to D did not help. System E adds negation marking to D: the three tokens after a
 negator (\emph{not}, \emph{no}, \emph{never}, \dots) get a \texttt{NOT\_} prefix, so that \emph{happy}
@@ -109,7 +109,7 @@ three, and only the highest-scoring features are kept. Dev macro-F1 rose steadil
 kept, and even the best of the five sizes tried (40{,}000 features) stayed below D, which indicates that
 the low-MI features still carry useful information.
 
-\textbf{Improved system.} All six classical systems stay between 0.525 and 0.556. DynaSent was built
+\textbf{Improved system.} All six classical systems stay between 0.525 and 0.556 dev macro-F1. DynaSent was built
 partly from sentences that crowdworkers wrote to fool sentiment models, so sentiment is often
 implicit, sarcastic or compositional, as in errors 1 and 2, and word counts represent none of these
 directly. The improved system is therefore a fine-tuned \texttt{roberta-base} (HuggingFace revision
