@@ -1,7 +1,7 @@
 """
-TTDS Coursework 2 
+Retrieval, text analysis and sentiment classification
 
-One script that produces every submitted result:
+One script that produces every experiment result:
   Part 1  IR evaluation           -> ir_eval.csv (+ outputs/ir_significance.csv)
   Part 2  Text analysis (MI, chi2, LDA)  -> outputs/part2_*.csv / .txt
   Part 3  Sentiment classification       -> classification.csv (+ outputs/part3_*)
@@ -12,7 +12,7 @@ Usage (run from the folder that contains pipeline.py; all paths are relative to 
 
 Directory layout:
   pipeline.py
-  data/                      input files: create this folder and put the coursework files in it
+  data/                      input files: create this folder and put the input files in it
     systemresults.csv        Part 1: the ranked results of the 6 IR systems
     qrels.csv                Part 1: the relevance judgements
     bible_and_quran.tsv      Part 2: the OT, NT and Quran verses
@@ -22,8 +22,8 @@ Directory layout:
   models/roberta_sentiment/  Part 3: the fine-tuned RoBERTa model. Created on the first run
                              and re-used afterwards; delete this folder to fine-tune again.
   outputs/                   created automatically: extra tables and results used in the report
-  ir_eval.csv                written by Part 1 (submission file)
-  classification.csv         written by Part 3 (submission file)
+  ir_eval.csv                written by Part 1
+  classification.csv         written by Part 3
 
 Requirements: Python 3.12 with numpy, scipy, gensim, scikit-learn, torch and transformers.
 On its first run Part 3 downloads roberta-base from HuggingFace and fine-tunes it
@@ -56,7 +56,7 @@ def mean(values):
 
 # Measures (all implemented by hand; only the t-test uses scipy):
 #   P@10, R@50, r-precision and AP treat every judged document as relevant
-#   (grades 1, 2 and 3 all count as 1). 
+#   (grades 1, 2 and 3 all count as 1).
 
 def load_system_results(path):
     """Return {system: {query: [doc ids in rank order]}}."""
