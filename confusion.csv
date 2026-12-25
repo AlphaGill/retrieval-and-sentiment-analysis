@@ -1,0 +1,7 @@
+model,gold,positive,negative,neutral
+SVM,positive,202,113,131
+SVM,negative,61,124,132
+SVM,neutral,146,164,427
+RoBERTa,positive,333,28,85
+RoBERTa,negative,60,191,66
+RoBERTa,neutral,83,52,602
